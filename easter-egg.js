@@ -45,7 +45,7 @@ function decorateRules(){
     btn.onclick=e=>{
       e.stopPropagation();
       hint.classList.toggle('hidden');
-      hint.innerHTML='<b>Hint:</b> Start der sesongen ble spådd. Tredje plass skjuler mer enn den viser. Derfra må du se på spillerne på isen. Vinneren feires tre ganger. Sluttspillet sender deg tilbake til poengene. Først da er egget klart.';
+      hint.innerHTML='<b>Hint:</b> Start med tabellen slik du trodde den skulle ende. Bronseplassen er nøkkelen – ikke bare se på den. Finn så tallene bak spillerne på isen. Der vinneren får sin belønning må du feire tre ganger på kort tid. Ta turen innom sluttspillet før du vender tilbake til stedet der alle poeng forklares. Egget er nærmere enn du tror.';
       btn.textContent=hint.classList.contains('hidden')?'Hint':'Skjul hint';
     };
     row.style.cursor='pointer';
