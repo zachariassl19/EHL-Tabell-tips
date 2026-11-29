@@ -30,7 +30,7 @@ renderRules=function(){
  season.forEach(x=>out.push(row(x.title,maxBonus(x),scoringText(x))));
  out.push('<h3 class="scoreSection">🗓️ Månedspakker – '+monthlyMax+' p</h3>');
  monthly.forEach((p,i)=>out.push(row(names[i],total(p),p.length+' spørsmål')));
- out.push('<p class="scoreNote">Tallspørsmål gir delpoeng etter avstand til fasit. Lengst unna får 0 poeng når avvikene er ulike.</p>');
+ out.push('<p class="scoreNote">Rangerte tallspørsmål gir poeng etter hvem som er nærmest fasiten. Lik avstand gir lik poengsum. Andre tallspørsmål følger sin egen poengskala.</p>');
  out.push('<h3 class="scoreSection">🏆 NM-sluttspill – '+nmMax+' p</h3>',
  '<p class="scoreNote">Hele bracketen fylles ut før kvartfinalene. Fasit for oppgjør og mesteren føres manuelt av admin.</p>',
  row('Riktige kvartfinalevinnere',4*bracket.quarter,'4 poeng for hvert riktig lag som går til semifinale'),
