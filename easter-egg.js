@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-let prizeCount=0,prizeTimer=null,stepQueue=Promise.resolve();
+let stepQueue=Promise.resolve();
 
 function easterTask(){
   return (D?.bonusTasks||[]).find(t=>t.code==='easter_egg_360');
@@ -45,11 +45,11 @@ function decorateRules(){
     btn.onclick=e=>{
       e.stopPropagation();
       hint.classList.toggle('hidden');
-      hint.innerHTML='<b>Hint:</b> Start med tabellen slik du trodde den skulle ende. Bronseplassen er nøkkelen – ikke bare se på den. Finn så tallene bak spillerne på isen. Der vinneren får sin belønning må du feire tre ganger på kort tid. Ta turen innom sluttspillet før du vender tilbake til stedet der alle poeng forklares. Egget er nærmere enn du tror.';
+      hint.innerHTML='<b>Hint:</b> Start der du spådde fremtiden. Let etter de ekstra mulighetene før du jakter på kongepokalen. Spol så tilbake til det som skjer på isen akkurat nå, og se hvem som ligger best an. Regn på det, men ikke stopp der. Isen kaller på nytt før du vender tilbake til dine første spådommer. Til slutt er det én linje i regnskapet som er verdt mer enn bare å lese.';
       btn.textContent=hint.classList.contains('hidden')?'Hint':'Skjul hint';
     };
     row.style.cursor='pointer';
-    row.onclick=e=>{if(e.target.closest('button'))return;step('egg_claim')};
+    row.onclick=e=>{if(e.target.closest('button'))return;step('v2_claim')};
   }
 }
 const oldRules=typeof renderRules==='function'?renderRules:null;
@@ -58,32 +58,12 @@ if(oldRules){
 }
 
 document.addEventListener('click',e=>{
-  if(typeof D==='undefined'||!D?.user||D.user.is_admin||solved())return;
-
-  const seasonRow=e.target.closest('#tipsView #ranking tbody tr,#tipsView #selectRanking tbody tr');
-  if(seasonRow){
-    const rows=[...seasonRow.parentElement.children];
-    if(rows.indexOf(seasonRow)===2)step('season_third');
-    return;
-  }
-
-  const livePlayers=e.target.closest('#liveView .livebtn[data-live="statistics"]');
-  if(livePlayers){step('live_players');return}
-
-  const prize=e.target.closest('#leaderboardView .prize');
-  if(prize){
-    clearTimeout(prizeTimer);
-    prizeCount++;
-    if(prizeCount>3)prizeCount=1;
-    const event=['','prize_one','prize_two','prize_three'][prizeCount];
-    step(event);
-    prizeTimer=setTimeout(()=>{prizeCount=0},3800);
-    return;
-  }
-
-  const tab=e.target.closest('.tab[data-view]');
-  if(tab?.dataset.view==='nm'){step('nm_visit');return}
-  if(tab?.dataset.view==='rules'){step('rules_return');setTimeout(decorateRules,20);return}
+  if(!e.isTrusted||typeof D==='undefined'||!D?.user||D.user.is_admin||solved())return;
+  const tab=e.target.closest('#app .tab[data-view]');
+  const view=tab?.dataset.view;
+  if(!['tips','bonus','live','nm','leaderboard','rules'].includes(view))return;
+  step('v2_tab_'+view);
+  if(view==='rules')setTimeout(decorateRules,20);
 });
 
 setTimeout(decorateRules,500);
