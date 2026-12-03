@@ -66,7 +66,7 @@ function organize(view,shell){
  // Hide the old generic Admin intro; the compact hero replaces it.
  const intro=[...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('h2')?.textContent.trim()==='Admin');if(intro)intro.remove();
  const perks=view.querySelector(':scope > .adminPerks');if(perks){const ey=perks.querySelector(':scope > .ey');if(ey)ey.textContent='STATUS';const h=perks.querySelector(':scope > h3');if(h)h.textContent='Dagens oversikt';const p=perks.querySelector(':scope > p');if(p)p.textContent='Deltakelse, siste synk og live-data samlet på ett sted.'}move(perks,panes.overview);
- move(view.querySelector(':scope > #resetCard'),panes.overview);
+ const reset=view.querySelector('#resetCard');if(reset&&panes.overview){const heading=panes.overview.querySelector('.adminPaneTitle');if(heading&&heading.nextElementSibling!==reset)heading.after(reset);}
 
  const nmCard=[...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('#nmUnlock'));move(nmCard,panes.nm);
  move(view.querySelector(':scope > #nmAdminBracket'),panes.nm);
