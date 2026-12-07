@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-let stepQueue=Promise.resolve();
+
 
 function easterTask(){
   return (D?.bonusTasks||[]).find(t=>t.code==='easter_egg_360');
@@ -8,22 +8,6 @@ function easterTask(){
 function solved(){
   const t=easterTask();
   return !!(t&&(D?.bonusPicks||[]).some(p=>p.task_id===t.id&&Number(p.points)===3));
-}
-function step(event){
-  if(typeof D==='undefined'||!D?.user||D.user.is_admin||solved())return Promise.resolve(false);
-  stepQueue=stepQueue.then(async()=>{
-    try{
-      const r=await call('easter_step',{event});
-      if(r?.solved){
-        D=await call('bootstrap');
-        try{renderLb();renderRules()}catch{}
-        showSolved();
-        return true;
-      }
-    }catch(e){console.warn('Easter egg step failed',e)}
-    return false;
-  });
-  return stepQueue;
 }
 function showSolved(){
   document.getElementById('easterSolvedModal')?.remove();
@@ -34,37 +18,52 @@ function showSolved(){
   modal.onclick=e=>{if(e.target===modal)modal.remove()};
   document.body.append(modal);
 }
+
+const route=[
+['tips','#ranking tbody tr:nth-child(5) .tablePlace','#64748b',9,'Start der du spådde fremtiden. Se mellom plasseringene.'],
+['bonus','#bonusView h2','#a58d72',11,'Kalenderen har flere muligheter enn du tror.'],
+['nm','#nmLocked h2','#77818e',8,'Den største pokalen venter på sin tur.'],
+['live','#liveView .tiny','#8996a5',10,'Det som skjer på isen akkurat nå har også små detaljer.'],
+['leaderboard','#leaderboardView .prize p','#b29b72',8,'Se hva som står på spill for den som vinner.'],
+['rules','#rules .rule:nth-of-type(3) span','#8490a2',11,'Ikke alle riktige svar gir samme uttelling.'],
+['live','#liveView h2','#778899',8,'Isen kaller igjen.'],
+['tips','#tipsView .tiny','#8e9aa9',9,'Vend tilbake til spådommene før sesongen.'],
+['rules','#easterScoreRow','#8d806d',10,'En linje i regnskapet skjuler noe ekstra.'],
+['rules','#easterHintText','#b88d51',12,'Hemmeligheten er nær. Les hintet en siste gang.']
+];
+let stage=null,who=null,busy=false,loading=false,openHint=false;
+function eligible(){return typeof D!=='undefined'&&D?.user&&!D.user.is_admin&&!document.getElementById('app')?.classList.contains('hidden')}
 function decorateRules(){
-  const btn=document.getElementById('easterHintBtn'),hint=document.getElementById('easterHintText'),row=document.getElementById('easterScoreRow');
-  if(!btn||!hint||!row)return;
-  if(solved()){
-    btn.textContent='Funnet ✓';btn.disabled=true;
-    hint.classList.remove('hidden');hint.innerHTML='🥚 <b>Funnet.</b> Du har sikret deg de 3 skjulte poengene.';
-    row.style.borderColor='#3a7156';
-  }else{
-    btn.onclick=e=>{
-      e.stopPropagation();
-      hint.classList.toggle('hidden');
-      hint.innerHTML='<b>Hint:</b> Start der du spådde fremtiden. Let etter de ekstra mulighetene før du jakter på kongepokalen. Spol så tilbake til det som skjer på isen akkurat nå, og se hvem som ligger best an. Regn på det, men ikke stopp der. Isen kaller på nytt før du vender tilbake til dine første spådommer. Til slutt er det én linje i regnskapet som er verdt mer enn bare å lese.';
-      btn.textContent=hint.classList.contains('hidden')?'Hint':'Skjul hint';
-    };
-    row.style.cursor='pointer';
-    row.onclick=e=>{if(e.target.closest('button'))return;step('v2_claim')};
-  }
+ const btn=document.getElementById('easterHintBtn'),hint=document.getElementById('easterHintText'),row=document.getElementById('easterScoreRow');
+ if(!btn||!hint||!row)return;
+ row.onclick=null;row.style.cursor='';
+ if(solved()||stage===route.length){btn.textContent='Funnet ✓';btn.disabled=true;hint.classList.remove('hidden');hint.textContent='🥚 Funnet. Du har sikret deg de 3 skjulte poengene.';return}
+ btn.disabled=false;btn.textContent=openHint?'Skjul hint':'Hint';
+ hint.classList.toggle('hidden',!openHint);
+ const msg=route[stage]?.[4]||'Leter etter neste spor…';
+ if(hint.dataset.msg!==msg){hint.textContent=msg;hint.dataset.msg=msg}
+ btn.onclick=e=>{e.stopPropagation();openHint=!openHint;decorateRules();place()};
 }
-const oldRules=typeof renderRules==='function'?renderRules:null;
-if(oldRules){
-  renderRules=function(){const r=oldRules.apply(this,arguments);setTimeout(decorateRules,0);return r};
+function place(){
+ if(!eligible()){document.querySelectorAll('.secret-egg-v3').forEach(x=>x.remove());return}
+ decorateRules();
+ const r=route[stage];if(!r||solved()){document.querySelectorAll('.secret-egg-v3').forEach(x=>x.remove());return}
+ const [view,selector,color,size]=r;
+ const section=document.getElementById(view+'View');
+ let target=document.querySelector(selector);
+ if(!target||!target.getClientRects().length)target=section?.querySelector('.card h2, .card h3, .card p');
+ const current=document.querySelector('.secret-egg-v3');
+ if(current&&current.dataset.stage===String(stage)&&current.parentElement===target&&section&&!section.classList.contains('hidden'))return;
+ document.querySelectorAll('.secret-egg-v3').forEach(x=>x.remove());
+ if(!target||!section||section.classList.contains('hidden')||!target.getClientRects().length)return;
+ const b=document.createElement('button');b.type='button';b.className='secret-egg-v3';b.dataset.stage=String(stage);b.setAttribute('aria-label','Skjult egg');b.style.cssText='display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;width:22px;height:22px;padding:0;margin:0 2px;border:0;background:transparent;box-shadow:none;min-width:0;min-height:0;cursor:pointer;opacity:.83';
+ b.innerHTML='<svg aria-hidden="true" width="'+size+'" height="'+(size+3)+'" viewBox="0 0 20 24"><path fill="'+color+'" d="M10 1C5 1 1 11 1 16a9 8 0 0 0 18 0C19 11 15 1 10 1Z"/><path d="M4 15l4 2 4-3 4 2" stroke="'+color+'" stroke-opacity=".5" fill="none"/></svg>';
+ b.onclick=async e=>{e.stopPropagation();if(!e.isTrusted||busy)return;busy=true;const before=stage;try{const event=before===9?'v3_claim':'v3_tab_'+route[before][0];const res=await call('easter_step',{event});if(res.solved){stage=route.length;b.remove();D=await call('bootstrap');try{renderLb();renderRules()}catch{}showSolved();confetti()}else if(Number.isInteger(res.stage)&&res.stage>before){stage=res.stage;b.remove();toast(route[stage]?.[4]);decorateRules()}}catch(err){toast('Kunne ikke lagre egget. Prøv igjen.')}finally{busy=false;place()}};
+ target.append(b);
 }
-
-document.addEventListener('click',e=>{
-  if(!e.isTrusted||typeof D==='undefined'||!D?.user||D.user.is_admin||solved())return;
-  const tab=e.target.closest('#app .tab[data-view]');
-  const view=tab?.dataset.view;
-  if(!['tips','bonus','live','nm','leaderboard','rules'].includes(view))return;
-  step('v2_tab_'+view);
-  if(view==='rules')setTimeout(decorateRules,20);
-});
-
-setTimeout(decorateRules,500);
+function toast(msg){document.getElementById('eggToast')?.remove();const t=document.createElement('div');t.id='eggToast';t.style.cssText='position:fixed;bottom:72px;left:50%;transform:translateX(-50%);width:min(320px,85vw);z-index:4900;padding:14px;background:#192330;color:#e9e2d8;border:1px solid #465265;border-radius:12px;box-shadow:0 6px 30px #0008;font-size:13px';t.textContent=msg||'';document.body.append(t);setTimeout(()=>t.remove(),6500)}
+function confetti(){const m=document.getElementById('easterSolvedModal');if(!m||matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<42;i++){const p=document.createElement('i');p.style.cssText='position:absolute;pointer-events:none;top:-15px;left:'+Math.random()*100+'%;width:6px;height:10px;background:'+['#eeb053','#ff8b35','#d7e0ef','#496994'][i%4];m.append(p);p.animate([{transform:'translateY(0) rotate(0deg)',opacity:1},{transform:'translateY(100vh) rotate(540deg)',opacity:0}],{duration:1500+Math.random()*1800,fill:'forwards'}).onfinish=()=>p.remove()}}
+async function refresh(){if(!eligible()){who=null;stage=null;place();return}const id=D.user.slug;if(who!==id){who=id;stage=null;openHint=false;document.querySelectorAll('.secret-egg-v3').forEach(x=>x.remove())}if(stage===null&&!loading){loading=true;try{const r=await call('easter_step',{event:'status'});if(who===id){stage=r.solved?route.length:r.stage??null}}catch{}finally{loading=false}}place()}
+setInterval(refresh,700);
+document.addEventListener('click',e=>{if(e.target.closest('.tab[data-view]'))setTimeout(refresh,50)});
 })();
