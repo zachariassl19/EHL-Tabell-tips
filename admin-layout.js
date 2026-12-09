@@ -39,19 +39,18 @@ const style=document.createElement('style');style.id='adminLayoutV2Styles';style
 let active=localStorage.getItem('ehlAdminPane')||'overview';
 const paneInfo={
  overview:['Oversikt','Status, deltakere, live-data og PIN-forespørsler.'],
- nm:['NM / sluttspill','Åpning, bracket, resultater og finaleutfordringer samlet på ett sted.'],
  actual:['Fasit','Grunnserie- og sesongfasit uten resten av adminstøyen.'],
  bonus:['Bonuspakker','Månedspakker, slippdatoer og manuell bonusfasit.']
 };
 function title(pane,key){if(pane.querySelector('.adminPaneTitle'))return;const w=document.createElement('div');w.className='adminPaneTitle';w.innerHTML='<div><h2>'+paneInfo[key][0]+'</h2><p>'+paneInfo[key][1]+'</p></div>';pane.prepend(w);if(key==='actual'){const h=document.createElement('div');h.className='adminHintTop';h.textContent='Live EHL-tabell hentes automatisk. Her trenger du bare å føre fasiter som ikke kan avgjøres av HockeyLive.';pane.append(h)}if(key==='bonus'){const h=document.createElement('div');h.className='adminHintTop';h.textContent='Månedspakker styres her. Automatiske spørsmål trenger normalt ikke manuell fasit.';pane.append(h)}}
 function ensure(){
- const view=document.getElementById('adminView');if(!view||!typeof D!=='undefined'&&D?.user?.is_admin)return;
+ const view=document.getElementById('adminView');if(!view||typeof D==='undefined'||!D?.user?.is_admin)return;
  let shell=view.querySelector(':scope > .adminShell');
  if(!shell){
    shell=document.createElement('div');shell.className='adminShell';
    const hero=document.createElement('div');hero.className='adminHero';hero.innerHTML='<div><div class="ey">Kun for admin 🔒</div><h2>Kontrollrom</h2><p>Oversikt først. Detaljene ligger i egne faner når du trenger dem.</p></div>';
    const nav=document.createElement('div');nav.className='adminNav';nav.setAttribute('role','tablist');
-   const defs=[['overview','🏠 Oversikt'],['nm','🏆 NM'],['actual','✅ Fasit'],['bonus','📦 Bonuspakker']];
+   const defs=[['overview','🏠 Oversikt'],['actual','✅ Fasit'],['bonus','📦 Bonuspakker']];
    defs.forEach(([k,label])=>{const b=document.createElement('button');b.type='button';b.dataset.adminPane=k;b.textContent=label;b.onclick=()=>show(k);nav.append(b)});
    shell.append(hero,nav);
    for(const k of defs.map(x=>x[0])){const p=document.createElement('section');p.className='adminPane';p.dataset.pane=k;shell.append(p);title(p,k)}
@@ -68,8 +67,6 @@ function organize(view,shell){
  const perks=view.querySelector(':scope > .adminPerks');if(perks){const ey=perks.querySelector(':scope > .ey');if(ey)ey.textContent='STATUS';const h=perks.querySelector(':scope > h3');if(h)h.textContent='Dagens oversikt';const p=perks.querySelector(':scope > p');if(p)p.textContent='Deltakelse, siste synk og live-data samlet på ett sted.'}move(perks,panes.overview);
  const reset=view.querySelector('#resetCard');if(reset&&panes.overview){const heading=panes.overview.querySelector('.adminPaneTitle');if(heading&&heading.nextElementSibling!==reset)heading.after(reset);}
 
- const nmCard=[...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('#nmUnlock'));move(nmCard,panes.nm);
- move(view.querySelector(':scope > #nmAdminBracket'),panes.nm);
 
  const actualCard=[...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('#actualRanking'));move(actualCard,panes.actual);
  const actualFields=[...view.querySelectorAll(':scope > .card.grid')].find(x=>x.querySelector('#aCoach'));if(actualFields){actualFields.classList.add('adminActualFields');move(actualFields,panes.actual)}
@@ -79,7 +76,7 @@ function organize(view,shell){
  const bonusCard=[...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('#adminBonus'));move(bonusCard,panes.bonus);
 
  // Elements dynamically recreated by NM/bonus scripts can briefly appear as direct children.
- const dynamicNm=view.querySelector(':scope > #nmAdminBracket');if(dynamicNm)move(dynamicNm,panes.nm);
+
 }
 function show(key,scroll=false){
  const view=document.getElementById('adminView');const shell=view?.querySelector(':scope > .adminShell');if(!shell)return;
