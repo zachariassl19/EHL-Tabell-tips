@@ -62,6 +62,42 @@ const dateField=(parent,label,iso)=>{const inp=elem('input');inp.type='datetime-
 const distinct=a=>new Set(a.filter(Boolean)).size===a.filter(Boolean).length;
 let draft={q:['','','',''],finalists:['',''],champion:''},lastData=null;
 const championLabel=document.getElementById('champ')?.closest('label')||null;
+
+const gold=document.createElement('style');gold.textContent=`
+#nmView .nmHero{position:relative;overflow:hidden;border:1px solid #b58b42;border-radius:22px;padding:clamp(20px,5vw,48px);margin-bottom:16px;background:linear-gradient(110deg,#0c1422 15%,#172133e8 50%,#60431a99),url('./nm-champions-2026.webp') center/cover;color:#fff;box-shadow:0 12px 40px #0005}
+#nmView .nmHero h2{font-size:clamp(28px,5vw,48px);line-height:1.05;color:#f6d794;margin:12px 0;max-width:650px}
+#nmView .nmHero p{max-width:480px;color:#e1dfd9}
+#nmView .nmHeroStats{display:flex;flex-wrap:wrap;gap:14px;margin:22px 0}
+#nmView .nmHeroStats span{border-left:2px solid #d6ad58;padding-left:10px;font-size:13px;color:#e9d9b6}
+#nmView .nmHeroStats b{display:block;font-size:24px;color:#ffe3a0}
+#nmView .nmHero button{width:auto}
+#nmOpen .nmBracketColumns{min-width:0;grid-template-columns:1.2fr 1fr 1fr;align-items:center;gap:16px}
+#nmOpen .nmBracketColumn{padding:0;border:0;background:none}
+#nmOpen .nmBracketColumn[data-stage=final]{display:none}
+#nmOpen .nmBracketColumn[data-stage=champion]{padding:10px;border:1px solid #b58b42;border-radius:18px;background:radial-gradient(ellipse at top,#62461e,#151b27 75%)}
+#nmOpen .nmBracketMatch,#nmOpen .nmBracketColumn[data-stage] .nmBracketMatch{margin:8px 0;min-height:0;padding:12px;gap:5px}
+#nmOpen .nmBracketColumn[data-stage=champion] .nmBracketMatch{background:transparent;border:0}
+#nmOpen .nmTeamChoice{display:block;text-align:left;padding:9px 10px;margin:0;border:1px solid #41516a;background:#152032;color:#eef3fa;border-radius:8px;width:100%;font-size:13px}
+#nmOpen .nmTeamChoice[aria-pressed=true]{border-color:#dcb361;background:#58431e;color:#ffe6a9}
+#nmOpen .nmTrophy{width:100%;height:180px;object-fit:contain;margin:6px 0;border-radius:10px}
+#nmOpen .nmBracketIntro,#nmOpen .nmRuleSection{border-color:#806337;background:linear-gradient(135deg,#29231a,#111b2c)}
+#nmOpen #nmPlayerTitle{color:#f5d28b}
+#nmWelcome2027{width:min(620px,calc(100% - 24px));max-height:90dvh;overflow:auto;box-sizing:border-box;border:1px solid #c19b55;border-radius:22px;padding:0;background:#111a28;color:#f3f0e9;box-shadow:0 24px 90px #000b}
+#nmWelcome2027::backdrop{background:#050911de;backdrop-filter:blur(5px)}
+#nmWelcome2027 .nmWelcomeBody{padding:24px}
+#nmWelcome2027 h2,#nmWelcome2027 h3{color:#f5d18a}
+#nmWelcome2027 p,#nmWelcome2027 li{line-height:1.55;color:#e0e4eb;font-size:14px}
+#nmWelcome2027 img{display:block;width:100%;height:175px;object-fit:contain;background:radial-gradient(ellipse,#785b2f,#131a26)}
+#nmWelcome2027 button{background:#e2bb70;color:#17120b;font-weight:850}
+@media(max-width:720px){#nmOpen .nmBracketColumns{grid-template-columns:1fr;gap:10px}#nmOpen .nmBracketColumn[data-stage=quarters]{display:grid;grid-template-columns:1fr 1fr;gap:8px}#nmOpen .nmBracketColumn h4{grid-column:1/-1}#nmOpen .nmBracketColumn[data-stage=quarters] .nmBracketMatch{margin:0}#nmOpen .nmBracketColumn[data-stage=champion]{max-width:none}}
+`;document.head.append(gold);
+function trophyImage(){const img=elem('img',undefined,'nmTrophy');img.src='./nm-kongepokal.webp';img.alt='Kongepokalen';img.onerror=()=>{img.replaceWith(elem('div','🏆','nmTrophyFallback'))};return img}
+function welcomeKey(){return 'ehlNmWelcome2027:'+D.user.slug}
+function showWelcome(){if(!D?.user||document.getElementById('nmWelcome2027'))return;const modal=elem('dialog');modal.id='nmWelcome2027';modal.setAttribute('aria-labelledby','nmWelcomeHeading');modal.append(trophyImage());const body=elem('div',undefined,'nmWelcomeBody');body.innerHTML='<div style="color:#dfbd76;font-weight:800;letter-spacing:.12em;font-size:12px">NM-SLUTTSPILLET 2027</div><h2 id="nmWelcomeHeading">Jakten på Kongepokalen</h2><p>Åtte lag. Én kongepokal. 100 poeng på spill.</p><h3>70 poeng · Veien til NM-gull</h3><p>Fire kvartfinalevinnere gir 4 poeng hver. To riktige finalister gir 7 poeng hver. Riktig norgesmester gir 20 poeng. Alle fire kvartfinalevinnere riktig gir 10 bonuspoeng og begge finalister riktig gir ytterligere 10 bonuspoeng.</p><h3>20 poeng · Sluttspillets profiler</h3><p>Tipp poengkonge og MVP. Riktig spiller gir 10 poeng per kategori. Riktig klubb med feil spiller gir 3 poeng.</p><h3>10 poeng · Finaleutfordringer</h3><p>Tipp om minst én kamp går til overtid og hvor mange kamper finalen varer. Hvert riktig svar gir 5 poeng. Disse spørsmålene åpnes separat før finalen.</p><h3>Svarfrist</h3>';body.append(elem('p',D.settings?.nm_deadline?fmt(D.settings.nm_deadline)+' · Du kan endre tipsene fram til fristen.':'Svarfristen er ikke fastsatt ennå.'));const b=elem('button','Jeg er klar – jakten starter!','primary');b.type='button';b.onclick=()=>{try{localStorage.setItem(welcomeKey(),'1')}catch{}modal.close();modal.remove()};modal.addEventListener('cancel',e=>e.preventDefault());body.append(b);modal.append(body);document.body.append(modal);modal.showModal()}
+function installHero(){if(!D?.user)return;const view=document.getElementById('nmView');if(!view)return;let hero=view.querySelector('.nmHero');if(!hero){hero=elem('section',undefined,'nmHero');hero.innerHTML='<div style="font-size:12px;letter-spacing:.14em;color:#efd19a;font-weight:800">NM-SLUTTSPILLET 2027</div><h2>Jakten på Kongepokalen</h2><p>Storhamar løftet pokalen i 2026. Hvem står igjen som norgesmester i 2027?</p><div class="nmHeroStats"><span><b>70 p</b>Sluttspilltips</span><span><b>20 p</b>Spillerutmerkelser</span><span><b>10 p</b>Finaleutfordringer</span></div>';const btn=elem('button','Regler og poengsystem','secondary');btn.type='button';btn.onclick=showWelcome;hero.append(btn);view.prepend(hero)}}
+function maybeWelcome(){if(!D?.user||D.user.is_admin||!D.nmOpen||!D.settings?.nm_deadline||Date.now()>new Date(D.settings.nm_deadline).getTime()||document.getElementById('nmView')?.classList.contains('hidden'))return;try{if(localStorage.getItem(welcomeKey()))return}catch{}showWelcome()}
+document.addEventListener('click',e=>{if(e.target.closest('[data-view="nm"]'))setTimeout(()=>{installHero();maybeWelcome()},0)});
+
 function hydrate(){
  if(!D||lastData===D)return;
  lastData=D;
@@ -94,10 +130,10 @@ function drawBracket(){
  const cQ=elem('div',undefined,'nmBracketColumn');cQ.dataset.stage='quarters';cQ.append(elem('h4','① Kvartfinaler · 8 lag'));
  pairs.forEach((pair,i)=>{
   const box=elem('div',undefined,'nmBracketMatch');box.append(elem('small','KVARTFINALE '+(i+1)));
-  box.append(elem('strong',pair[0]));box.append(elem('div','VS','nmVs'));box.append(elem('strong',pair[1]));
+  
   const sel=selector(pair,draft.q[i],'Hvem går videre?');sel.disabled=readonly;sel.setAttribute('aria-label','Vinner i kvartfinale '+(i+1));
   sel.onchange=()=>{draft.q[i]=sel.value;cleanDraft();drawBracket()};
-  box.append(sel);cQ.append(box);
+  pair.forEach(team=>{const b=elem('button',team,'nmTeamChoice');b.type='button';b.disabled=readonly;b.setAttribute('aria-pressed',String(draft.q[i]===team));b.onclick=()=>{draft.q[i]=team;cleanDraft();drawBracket()};box.append(b)});cQ.append(box);
  });
  const cS=elem('div',undefined,'nmBracketColumn');cS.dataset.stage='semis';cS.append(elem('h4','② Finalister · 4 lag'));
  for(let i=0;i<2;i++){
@@ -113,7 +149,7 @@ function drawBracket(){
  final.append(elem('strong',fa),elem('div','VS','nmVs'),elem('strong',fb));
  final.append(elem('small','Dine to finalister. Riktig lag gir 7 poeng hver.'));cF.append(final);
  const cM=elem('div',undefined,'nmBracketColumn');cM.dataset.stage='champion';cM.append(elem('h4','④ NM-mester · 1 lag'));
- const winner=elem('div',undefined,'nmBracketMatch');winner.append(elem('strong','🏆 NORGESMESTER'));
+ const winner=elem('div',undefined,'nmBracketMatch');winner.append(elem('strong','NORGESMESTER'),trophyImage());
  const oldChamp=championLabel?.querySelector('select')||document.getElementById('champ');
  if(oldChamp){
   const oldLabel=oldChamp.closest('label');if(oldLabel){oldLabel.style.display='block';oldLabel.style.margin='10px 0';winner.append(oldLabel)}
@@ -125,7 +161,7 @@ function drawBracket(){
  }
  winner.append(elem('small','Riktig norgesmester gir 20 poeng.'));cM.append(winner);
  cols.append(cQ,cS,cF,cM);scroll.append(cols);root.append(scroll);
- const foot=elem('p','⇆ På mobil kan du sveipe sidelengs for å se hele veien til NM-gull.','nmSaveInfo');root.append(foot);
+ const foot=elem('p','Velg fire kvartfinalevinnere, deretter to finalister og til slutt norgesmesteren.','nmSaveInfo');root.append(foot);
  const actual=D.nmBracket||{};
  const correct=[(actual.quarter_winners||[]).filter(Boolean).length,(actual.finalists||[]).filter(Boolean).length,actual.champion?1:0];
  if(correct.some(Boolean))root.append(elem('p','Fasit registrert: '+correct[0]+'/4 kvartfinaler · '+correct[1]+'/2 finalister · '+(correct[2]?'NM-mester avgjort':'Mester ikke avgjort'),'nmSaveInfo'));
@@ -196,7 +232,7 @@ function addPlayerExplanations(){
 }
 const previousNm=renderNmState;
 renderNmState=function(){
- previousNm();hydrate();drawBracket();addPlayerExplanations();finalBonus();
+ previousNm();hydrate();drawBracket();addPlayerExplanations();finalBonus();installHero();maybeWelcome();
  const save=document.getElementById('saveNm');if(save){save.onclick=saveWholeBracket;save.textContent=D.nmBracketPick?'Oppdater hele NM-tipset':'Lagre hele NM-tipset';save.disabled=lockedNm()||!Array.isArray(D.nmBracket?.quarter_pairs)||D.nmBracket.quarter_pairs.length!==4}
  const oldNote=document.getElementById('nmTotalLocked');if(oldNote)oldNote.textContent='NM har 100 poeng: bracket 70, poengkonge 10, MVP 10 og finaleutfordringer 10.';
 };
