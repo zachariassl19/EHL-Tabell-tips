@@ -39,6 +39,7 @@ const style=document.createElement('style');style.id='adminLayoutV2Styles';style
 let active=localStorage.getItem('ehlAdminPane')||'overview';
 const paneInfo={
  overview:['Oversikt','Status, deltakere, live-data og PIN-forespørsler.'],
+ nm:['NM / sluttspill','Kampoppsett, sluttspilltre, åpning og fasit.'],
  actual:['Fasit','Grunnserie- og sesongfasit uten resten av adminstøyen.'],
  bonus:['Bonuspakker','Månedspakker, slippdatoer og manuell bonusfasit.']
 };
@@ -50,7 +51,7 @@ function ensure(){
    shell=document.createElement('div');shell.className='adminShell';
    const hero=document.createElement('div');hero.className='adminHero';hero.innerHTML='<div><div class="ey">Kun for admin 🔒</div><h2>Kontrollrom</h2><p>Oversikt først. Detaljene ligger i egne faner når du trenger dem.</p></div>';
    const nav=document.createElement('div');nav.className='adminNav';nav.setAttribute('role','tablist');
-   const defs=[['overview','🏠 Oversikt'],['actual','✅ Fasit'],['bonus','📦 Bonuspakker']];
+   const defs=[['overview','🏠 Oversikt'],['nm','🏆 NM'],['actual','✅ Fasit'],['bonus','📦 Bonuspakker']];
    defs.forEach(([k,label])=>{const b=document.createElement('button');b.type='button';b.dataset.adminPane=k;b.textContent=label;b.onclick=()=>show(k);nav.append(b)});
    shell.append(hero,nav);
    for(const k of defs.map(x=>x[0])){const p=document.createElement('section');p.className='adminPane';p.dataset.pane=k;shell.append(p);title(p,k)}
@@ -68,6 +69,8 @@ function organize(view,shell){
  const reset=view.querySelector('#resetCard');if(reset&&panes.overview){const heading=panes.overview.querySelector('.adminPaneTitle');if(heading&&heading.nextElementSibling!==reset)heading.after(reset);}
 
 
+ const nmCard=[...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('#nmUnlock'));move(nmCard,panes.nm);
+ move(view.querySelector(':scope > #nmAdminBracket'),panes.nm);
  const actualCard=[...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('#actualRanking'));move(actualCard,panes.actual);
  const actualFields=[...view.querySelectorAll(':scope > .card.grid')].find(x=>x.querySelector('#aCoach'));if(actualFields){actualFields.classList.add('adminActualFields');move(actualFields,panes.actual)}
  const save=view.querySelector(':scope > #saveActual'),msg=view.querySelector(':scope > #adminMsg');
