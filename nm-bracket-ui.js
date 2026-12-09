@@ -265,7 +265,7 @@ function addPlayerExplanations(){
 }
 const previousNm=renderNmState;
 renderNmState=function(){
- previousNm();if(D.user.is_admin&&nmTest){document.getElementById('nmLocked')?.classList.add('hidden');document.getElementById('nmOpen')?.classList.remove('hidden');for(const id of ['ppTeam','pp','mvpTeam','mvp']){const x=document.getElementById(id);if(x)x.disabled=false}}hydrate();drawBracket();addPlayerExplanations();finalBonus();installHero();if(D.user?.is_admin)ensureNmAdminShell();maybeWelcome();
+ previousNm();if(D.user.is_admin&&nmTest){document.getElementById('nmLocked')?.classList.add('hidden');document.getElementById('nmOpen')?.classList.remove('hidden');for(const id of ['ppTeam','pp','mvpTeam','mvp']){const x=document.getElementById(id);if(x)x.disabled=false}}hydrate();drawBracket();addPlayerExplanations();finalBonus();installHero();maybeWelcome();
  const save=document.getElementById('saveNm');if(save){save.onclick=saveWholeBracket;save.textContent=nmTest?'Test levering av NM-tipset':D.nmBracketPick?'Oppdater hele NM-tipset':'Lagre hele NM-tipset';save.disabled=lockedNm()||!Array.isArray(D.nmBracket?.quarter_pairs)||D.nmBracket.quarter_pairs.length!==4}
  const oldNote=document.getElementById('nmTotalLocked');if(oldNote)oldNote.textContent='NM har 100 poeng: bracket 70, poengkonge 10, MVP 10 og finaleutfordringer 10.';
 };
@@ -287,59 +287,66 @@ function showAdminBracketPreview(root,actual){
  const champ=elem('div',undefined,'nmAdminVisualCol');champ.dataset.r='champion';champ.append(elem('h4','1 lag · NM-gull'));const c=elem('div',undefined,'nmAdminVisualCard');c.append(elem('strong','🏆 '+(actual.champion||'Ikke avgjort')));champ.append(c);
  grid.append(quarter,semi,final,champ);wrap.append(grid);root.append(wrap);
 }
-let nmAdminMode='manage';
-function ensureNmAdminShell(){
- if(!D?.user?.is_admin)return null;
- const view=document.getElementById('nmView');if(!view)return null;
- let nav=document.getElementById('nmAdminNav'),pane=document.getElementById('nmAdminPane'),participant=document.getElementById('nmParticipantPane');
- if(!nav){
-  nav=elem('div',undefined,'nmAdminNav');nav.id='nmAdminNav';
-  const header=elem('div',undefined,'nmAdminHeader');header.append(elem('h2','NM · Kontrollrom'),elem('p','Administrer sluttspillet eller forhåndsvis deltakernes opplevelse.'));
-  nav.append(header);
-  const tabs=elem('div',undefined,'nmAdminTabs');
-  for(const [key,label] of [['manage','Administrasjon'],['preview','Deltakervisning'],['test','Testmodus']]){
-   const b=elem('button',label,'secondary');b.type='button';b.dataset.nmAdminMode=key;b.onclick=()=>switchNmAdminMode(key);tabs.append(b);
-  }
-  nav.append(tabs);pane=elem('div');pane.id='nmAdminPane';participant=elem('div');participant.id='nmParticipantPane';
-  [...view.children].forEach(x=>participant.append(x));view.append(nav,pane,participant);
+let adminSection='tree';
+const adminTreeStyle=elem('style');adminTreeStyle.textContent=`
+#nmAdminBracket .nmAdminTabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+#nmAdminBracket .nmAdminTabs button{flex:1;min-width:120px;margin:0}
+#nmAdminBracket .nmAdminTabs button.on{background:#e4bd72;color:#17120a;border-color:#e4bd72}
+#nmAdminBracket .nmAdminStage[hidden]{display:none!important}
+#nmAdminBracket .nmAdminVisualGrid{min-width:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;align-items:stretch}
+#nmAdminBracket .nmAdminVisualCol{display:flex;flex-direction:column;justify-content:space-evenly;gap:9px;background:transparent;border:0;padding:0}
+#nmAdminBracket .nmAdminVisualCol[data-r] .nmAdminVisualCard{margin:0;min-height:0;padding:10px}
+#nmAdminBracket .nmAdminVisualCol[data-r=champion] .nmAdminVisualCard{border:1px solid #ba9450;background:radial-gradient(ellipse at top,#5c421d,#17202d);text-align:center}
+#nmAdminBracket .nmTeamChoice{display:flex;align-items:center;gap:7px;text-align:left;padding:10px 8px;width:100%;margin:0;background:#152032;border:1px solid #41516a;color:#edf1f8;border-radius:8px;font-size:12px}
+#nmAdminBracket .nmTeamChoice[aria-pressed=true]{background:#58431e;border-color:#dfb768;color:#ffe3a0}
+#nmAdminBracket .nmTeamChoice[aria-pressed=true]::after{content:'✓';margin-left:auto}
+#nmAdminBracket .nmTeamMark{display:inline-grid;place-items:center;background:var(--teamcolor);border-radius:6px;flex:0 0 25px;height:25px;font-size:9px;color:white}
+#nmAdminBracket .nmTrophy{width:100%;max-height:160px;object-fit:contain}
+#nmAdminBracket .nmTrophyFallback{font-size:60px;text-align:center}
+#nmAdminBracket .nmTeamPending{border:1px dashed #516075;border-radius:7px;padding:9px;color:#afbac9;font-size:12px}
+#nmAdminBracket .nmAdminSummary{color:#f1cd8b;font-weight:800;font-size:13px;margin:8px 0}
+@media(max-width:850px){#nmAdminBracket .nmAdminVisualGrid{grid-template-columns:1fr}#nmAdminBracket .nmAdminVisualCol[data-r=quarter],#nmAdminBracket .nmAdminVisualCol[data-r=semi]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#nmAdminBracket .nmAdminVisualCol h4{grid-column:1/-1}}
+`;document.head.append(adminTreeStyle);
+function renderAdminResultTree(root,stored){
+ const pairs=stored.quarter_pairs||[];if(pairs.length!==4){root.append(elem('p','Lagre kvartfinaleoppsettet først.'));return}
+ const q=Array.from({length:4},(_,i)=>stored.quarter_winners?.[i]||'');
+ let semi=Array.from({length:2},(_,i)=>Array.from({length:2},(_,j)=>stored.semi_pairs?.[i]?.[j]||''));
+ let finalists=Array.from({length:2},(_,i)=>stored.finalists?.[i]||''),champion=stored.champion||'';
+ const area=elem('div'),msg=elem('p','','nmStatus'),save=elem('button','Lagre NM-resultater','primary');save.type='button';root.append(area,save,msg);
+ function normalize(){
+  if(q.some(x=>!x)){semi=[['',''],['','']];finalists=['',''];champion='';return}
+  const used=new Set();semi=semi.map(pair=>pair.map(t=>{if(!t||!q.includes(t)||used.has(t))return '';used.add(t);return t}));
+  finalists=finalists.map((t,i)=>semi[i].includes(t)?t:'');if(!finalists.includes(champion))champion='';
  }
- const hero=view.querySelector('.nmHero');if(hero&&hero.parentElement!==participant)participant.prepend(hero);
- const opening=document.getElementById('nmUnlock')?.closest('.card');if(opening&&opening.parentElement!==pane)pane.prepend(opening);
- const pp=document.getElementById('aPP')?.closest('.field'),mvp=document.getElementById('aMvp')?.closest('.field');
- if(pp&&mvp&&!document.getElementById('nmAdminAwards')){
-  const award=elem('section',undefined,'card');award.id='nmAdminAwards';award.append(elem('h3','Spillerutmerkelser · fasit'),elem('p','Registrer offisiell poengkonge og sluttspill-MVP.'));
-  award.append(pp,mvp);const save=elem('button','Lagre spillerutmerkelser','primary'),msg=elem('p','','nmStatus');save.type='button';
-  save.onclick=async()=>{if(!D?.user?.is_admin)return;save.disabled=true;try{const x=D.actual||{};const table=x.table_actual?.length===D.teams.length?x.table_actual:D.teams;await call('save_actual',{actual:{table_actual:table,coach:x.coach||'',points:x.points||'',worst:x.worst||'',positive:x.positive||'',champion:D.nmBracket?.champion||x.champion||'',playoff_points:document.getElementById('aPP').value,mvp:document.getElementById('aMvp').value}});D=await call('bootstrap');renderLb();msg.textContent='Spillerutmerkelser lagret ✓'}catch(e){msg.textContent=e.message}finally{save.disabled=false}};award.append(save,msg);pane.append(award);
+ function pick(card,team,placeholder,selected,enabled,fn){
+  if(!team){card.append(elem('div',placeholder,'nmTeamPending'));return}
+  const b=elem('button',undefined,'nmTeamChoice');b.type='button';b.append(teamMark(team),elem('span',team));b.disabled=!enabled;b.setAttribute('aria-pressed',String(team===selected));b.onclick=()=>{fn(team===selected?'':team);normalize();draw();msg.textContent='Ulagrede endringer'};card.append(b);
  }
- pane.classList.toggle('hidden',nmAdminMode!=='manage');participant.classList.toggle('hidden',nmAdminMode==='manage');
- nav.querySelectorAll('[data-nm-admin-mode]').forEach(b=>{b.classList.toggle('on',b.dataset.nmAdminMode===nmAdminMode);b.setAttribute('aria-pressed',String(b.dataset.nmAdminMode===nmAdminMode))});
- return pane;
+ function draw(){
+  area.replaceChildren();const wrap=elem('div',undefined,'nmAdminVisual'),grid=elem('div',undefined,'nmAdminVisualGrid');
+  const column=(stage,title)=>{const c=elem('div',undefined,'nmAdminVisualCol');c.dataset.r=stage;c.append(elem('h4',title));return c};
+  const match=(title)=>{const c=elem('div',undefined,'nmAdminVisualCard');c.append(elem('small',title));return c};
+  const Q=column('quarter','① Kvartfinaler'),S=column('semi','② Semifinaler'),F=column('final','③ Finale'),M=column('champion','④ NM-gull');
+  pairs.forEach((pair,i)=>{const c=match('KVARTFINALE '+(i+1));pair.forEach(t=>pick(c,t,'',q[i],true,v=>{q[i]=v}));Q.append(c)});
+  for(let i=0;i<2;i++){const c=match('SEMIFINALE '+(i+1));if(q.every(Boolean)){for(let j=0;j<2;j++){const sel=selector(q,semi[i][j],'Velg motstander');sel.setAttribute('aria-label','Semifinale '+(i+1)+' lag '+(j+1));sel.onchange=()=>{const v=sel.value;semi=semi.map(p=>p.map(t=>t===v?'':t));semi[i][j]=v;normalize();draw();msg.textContent='Ulagrede endringer'};c.append(sel)}}
+   semi[i].forEach((t,j)=>pick(c,t,'Lag '+(j+1)+' avventes',finalists[i],semi.flat().every(Boolean),v=>{finalists[i]=v}));S.append(c)}
+  const f=match('VELG FINALVINNER');finalists.forEach((t,i)=>pick(f,t,'Vinner semifinale '+(i+1),champion,finalists.every(Boolean),v=>{champion=v}));F.append(f);
+  const m=match('NORGESMESTER');m.append(trophyImage(),elem('strong',champion||'Ikke avgjort'));M.append(m);grid.append(Q,S,F,M);wrap.append(grid);area.append(elem('p',q.filter(Boolean).length+'/4 kvartfinaler · '+finalists.filter(Boolean).length+'/2 finalister · '+(champion?'Mester valgt':'Mester ikke avgjort'),'nmAdminSummary'),wrap);
+ }
+ save.onclick=async()=>{if(!D?.user?.is_admin)return;const have=semi.flat().some(Boolean);if(have&&(!semi.flat().every(Boolean)||new Set(semi.flat()).size!==4)){msg.textContent='Velg alle fire semifinalelag før lagring.';return}save.disabled=true;try{await call('admin_nm_progress',{quarter_winners:q,semi_pairs:have?semi:[],finalists:have?finalists:[],champion});await loadUpdated()}catch(e){msg.textContent=e.message;save.disabled=false}};
+ normalize();draw();
 }
-function switchNmAdminMode(mode){if(!D?.user?.is_admin)return;nmAdminMode=mode;if(nmTest!==(mode==='test'))toggleNmTest();else renderNmState();ensureNmAdminShell()}
-const nmAdminCss=elem('style');nmAdminCss.textContent=`
-#nmAdminNav{margin-bottom:16px}
-#nmAdminNav .nmAdminHeader{padding:20px;border:1px solid #8e713d;border-radius:18px;background:linear-gradient(135deg,#292316,#121e30)}
-#nmAdminNav h2{color:#f3d08a;margin:0 0 6px}
-#nmAdminNav .nmAdminHeader p{margin:0;color:#b9c6d6}
-#nmAdminNav .nmAdminTabs{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
-#nmAdminNav .nmAdminTabs button{flex:1;min-width:120px;width:auto;margin:0}
-#nmAdminNav .nmAdminTabs button.on{background:#e4bd72;color:#18130a;border-color:#e4bd72}
-#nmAdminPane,#nmParticipantPane{min-width:0}
-#nmAdminPane.hidden,#nmParticipantPane.hidden{display:none!important}
-#nmAdminPane #nmAdminAwards .field{margin:12px 0}
-#nmAdminNav~#nmParticipantPane .nmTestButton{display:none!important}
-`;document.head.append(nmAdminCss);
 function adminPanel(){
  if(!D?.user?.is_admin)return;
  const oldChampionField=document.getElementById('aChamp')?.closest('label');
  if(oldChampionField)oldChampionField.style.display='none'; // Champion truth is managed in the actual playoff bracket.
- const anchor=document.getElementById('nmUnlock')?.closest('.card');const pane=ensureNmAdminShell();if(!anchor||!pane)return;
+ const anchor=document.getElementById('nmUnlock')?.closest('.card');if(!anchor)return;const pane=anchor.parentElement;
  let root=document.getElementById('nmAdminBracket');
  if(!root){const card=elem('section',undefined,'card');card.id='nmAdminBracket';root=card;anchor.insertAdjacentElement('afterend',card)}else if(root.parentElement!==pane)anchor.insertAdjacentElement('afterend',root);
- root.replaceChildren();root.append(elem('h2','🏆 Admin · NM-bracket 8 → 4 → 2 → 1'));
+ const awardFields=['aPP','aMvp'].map(id=>document.getElementById(id)?.closest('.field')).filter(Boolean);awardFields.forEach(field=>field.remove());root.replaceChildren();root.append(elem('h2','🏆 Admin · NM-bracket 8 → 4 → 2 → 1'));
  const stored=D.nmBracket||{};
- showAdminBracketPreview(root,stored);
- cap(root,'1. Sett opp kvartfinalene','Legg inn åtte forskjellige EHL-lag. Hvem møter hvem? Du styrer alle oppgjørene manuelt. Oppsettet låses mot endringer så snart noen har tippet.');
+ const nav=elem('div',undefined,'nmAdminTabs');root.append(nav);const stages={};for(const [key,label] of [['tree','Sluttspilltre'],['setup','Kampoppsett'],['awards','Spillerutmerkelser'],['final','Finaleutfordringer']]){const b=elem('button',label,'secondary');b.type='button';b.dataset.stage=key;nav.append(b);const stage=elem('section',undefined,'nmAdminStage');stages[key]=stage;b.onclick=()=>{adminSection=key;refreshStage()}}function refreshStage(){for(const [k,v] of Object.entries(stages))v.hidden=k!==adminSection;nav.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.stage===adminSection);b.setAttribute('aria-pressed',String(b.dataset.stage===adminSection))})}Object.values(stages).forEach(v=>root.append(v));refreshStage();renderAdminResultTree(stages.tree,stored);const setupRoot=stages.setup;
+ cap(setupRoot,'1. Sett opp kvartfinalene','Legg inn åtte forskjellige EHL-lag. Hvem møter hvem? Du styrer alle oppgjørene manuelt. Oppsettet låses mot endringer så snart noen har tippet.');
  const pairs=stored.quarter_pairs||[];
  const startGrid=elem('div',undefined,'nmAdminGrid'),setupInputs=[];
  for(let i=0;i<4;i++){
@@ -348,7 +355,7 @@ function adminPanel(){
   for(let j=0;j<2;j++){const s=selector(D.teams||[],pairs[i]?.[j]||'','Velg lag');field(card,'Lag '+(j+1),s);pair.push(s)}
   setupInputs.push(pair);startGrid.append(card);
  }
- root.append(startGrid);
+ setupRoot.append(startGrid);
  const setupMsg=elem('div','','nmStatus'),setupActions=elem('div',undefined,'nmAdminActions'),setupBtn=elem('button','Lagre de fire kvartfinalene','secondary');
  setupBtn.onclick=async()=>{
   const pairs=setupInputs.map(arr=>arr.map(sel=>sel.value));
@@ -356,49 +363,14 @@ function adminPanel(){
   setupBtn.disabled=true;setupMsg.textContent='Lagrer…';
   try{await call('admin_nm_setup',{quarter_pairs:pairs});await loadUpdated()}
   catch(e){setupMsg.textContent=e.message;setupBtn.disabled=false}
- };setupActions.append(setupBtn);root.append(setupActions,setupMsg);
- cap(root,'2. Registrer resultatene','Etter hver serie registrerer du riktig vinner. Når de fire kvartfinalene er avgjort velger du selv de to semifinalemøtene. Vinnerne flyttes til finalen.');
- if(!pairs.length){root.append(elem('p','Registrer kvartfinalene før du legger inn resultater.','nmHelp'))}
- else{
-  const qGrid=elem('div',undefined,'nmAdminGrid'),qInputs=[];
-  const qStored=stored.quarter_winners||[],semiStored=stored.semi_pairs||[],fStored=stored.finalists||[];
-  pairs.forEach((pair,i)=>{
-   const card=elem('div',undefined,'nmAdminMatch');card.append(elem('strong','Kvartfinale '+(i+1)),elem('p',pair.join(' – '),'nmHelp'));
-   const select=selector(pair,qStored[i]||'','Vinner / ikke avgjort');field(card,'Vinner',select);qInputs.push(select);qGrid.append(card);
-  });root.append(qGrid);
-  const semiGrid=elem('div',undefined,'nmAdminGrid'),semiPairSelect=[],semiWinnerSelect=[];
-  const semifinalTeams=qStored.filter(Boolean);
-  for(let i=0;i<2;i++){
-   const card=elem('div',undefined,'nmAdminMatch');card.append(elem('strong','Semifinale '+(i+1)));
-   const row=[];
-   for(let j=0;j<2;j++){const s=selector(semifinalTeams,semiStored[i]?.[j]||'','Velg lag');s.disabled=semifinalTeams.length!==4;field(card,'Lag '+(j+1),s);row.push(s)}
-   const win=selector(semiStored[i]||[],fStored[i]||'','Vinner / ikke avgjort');win.disabled=semiStored.length!==2;field(card,'Hvem gikk til finalen?',win);
-   semiPairSelect.push(row);semiWinnerSelect.push(win);semiGrid.append(card);
-  }
-  root.append(elem('h4','Semifinaler (når de fire vinnerne er klare)'),semiGrid);
-  const trophy=selector(fStored.filter(Boolean),stored.champion||'','Vinner / ikke avgjort');trophy.disabled=fStored.filter(Boolean).length!==2;
-  const champWrap=elem('div',undefined,'nmAdminMatch');field(champWrap,'🏆 Norgesmester',trophy);root.append(champWrap);
-  const msg=elem('div','','nmStatus'),actions=elem('div',undefined,'nmAdminActions'),save=elem('button','Lagre NM-resultater','secondary');
-  save.onclick=async()=>{
-   const q=qInputs.map(x=>x.value),actualSemi=semiPairSelect.map(arr=>arr.map(x=>x.value));
-   const haveSemi=actualSemi.flat().some(Boolean);
-   const semi=haveSemi?actualSemi:[];
-   if(semi.length&&(q.some(x=>!x)||semi.flat().some(x=>!x)||new Set(semi.flat()).size!==4)){msg.textContent='Fullfør alle kvartfinalene og velg fire unike lag i semifinalene.';return}
-   const f=semi.length?semiWinnerSelect.map(x=>x.value):[];
-   const champ=trophy.value;
-   if(champ&&(!f.length||f.some(x=>!x)||!f.includes(champ))){msg.textContent='Mesteren må være en av de to registrerte finalistene.';return}
-   save.disabled=true;msg.textContent='Lagrer…';
-   try{await call('admin_nm_progress',{quarter_winners:q,semi_pairs:semi,finalists:f,champion:champ});await loadUpdated()}
-   catch(e){msg.textContent=e.message;save.disabled=false}
-  };
-  actions.append(save);root.append(actions,msg);
- }
- cap(root,'3. Finaleutfordringer · 10 poeng','Åpne begge samtidig med én felles frist før første finalekamp. Registrer fasit når hele finalen er ferdig.');
+ };setupActions.append(setupBtn);setupRoot.append(setupActions,setupMsg);
+ const award=stages.awards;cap(award,'Spillerutmerkelser','Registrer offisiell poengkonge og sluttspill-MVP.');awardFields.forEach(field=>award.append(field));const awardSave=elem('button','Lagre spillerutmerkelser','primary'),awardMsg=elem('p','','nmStatus');awardSave.type='button';awardSave.onclick=async()=>{if(!D?.user?.is_admin)return;awardSave.disabled=true;try{const x=D.actual||{},table=x.table_actual?.length===D.teams.length?x.table_actual:D.teams;await call('save_actual',{actual:{table_actual:table,coach:x.coach||'',points:x.points||'',worst:x.worst||'',positive:x.positive||'',champion:D.nmBracket?.champion||x.champion||'',playoff_points:document.getElementById('aPP').value,mvp:document.getElementById('aMvp').value}});D=await call('bootstrap');renderLb();awardMsg.textContent='Spillerutmerkelser lagret ✓'}catch(e){awardMsg.textContent=e.message}finally{awardSave.disabled=false}};award.append(awardSave,awardMsg);
+ cap(stages.final,'3. Finaleutfordringer · 10 poeng','Åpne begge samtidig med én felles frist før første finalekamp. Registrer fasit når hele finalen er ferdig.');
  const finals=(D.bonusTasks||[]).filter(t=>t.source_rule?.group==='nm'&&t.source_rule?.stage==='final');
  if(finals.length){
   const fGrid=elem('div',undefined,'nmAdminGrid'),adminFinalMsg=elem('div','','nmStatus');
-  const opens=dateField(root,'Begge finaleutfordringer åpner',finals[0].opens_at);
-  const closing=dateField(root,'Felles svarfrist før første finalekamp',finals[0].deadline);
+  const opens=dateField(stages.final,'Begge finaleutfordringer åpner',finals[0].opens_at);
+  const closing=dateField(stages.final,'Felles svarfrist før første finalekamp',finals[0].deadline);
   finals.forEach(t=>{
    const box=elem('div',undefined,'nmAdminMatch');box.append(elem('strong',t.title),elem('p',t.description||'','nmHelp'));
    box.append(elem('p','Svaralternativer: '+t.options.map(String).join(' / '),'nmHelp'));
@@ -416,7 +388,7 @@ function adminPanel(){
    if(t.status==='settled')box.append(elem('p','✅ Avgjort: '+String(t.actual_value?.value||''),'nmHelp'));
    fGrid.append(box);
   });
-  root.append(fGrid);
+  stages.final.append(fGrid);
   const actions=elem('div',undefined,'nmAdminActions'),publish=elem('button','Publiser begge finaleoppgavene','secondary');
   publish.disabled=finals.some(t=>t.status==='settled');
   publish.onclick=async()=>{
@@ -425,7 +397,7 @@ function adminPanel(){
    try{await call('admin_publish_nm_question',{task_id:finals[0].id,opens_at:new Date(opens.value).toISOString(),deadline:new Date(closing.value).toISOString()});await loadUpdated()}
    catch(e){adminFinalMsg.textContent=e.message;publish.disabled=false}
   };
-  actions.append(publish);root.append(actions,adminFinalMsg);
+  actions.append(publish);stages.final.append(actions,adminFinalMsg);
  }
 }
 const prevAdmin=renderAdminBonus;
