@@ -22,11 +22,12 @@ renderAdminBonus=function(){
   const summary=el('summary');summary.append(el('strong',emoji+' '+name),el('small',tasks.length?tasks.length+' spørsmål · '+total+' / 20 poeng':'Ingen spørsmål ennå'));card.append(summary);
   const body=el('div',undefined,'monthlyAdminBody');body.append(el('p',opening?'Slipp satt: '+fmt(opening):'Ingen slippdato satt','monthlyAdminSmall'));
   const when=document.createElement('input');when.type='datetime-local';when.value=local(opening);field(body,'Åpnes dato og klokkeslett',when);
+  const notify=el('input');notify.type='checkbox';notify.style.cssText='display:inline-block;width:auto;margin:0 8px 0 0;vertical-align:middle';const notifyLabel=el('label');notifyLabel.append(notify,document.createTextNode('Send varsel nå ved umiddelbar åpning'));const syncNotify=()=>{const future=!when.value||new Date(when.value).getTime()>Date.now();notify.disabled=future;if(future)notify.checked=false;notifyLabel.title=future?'Planlagte slipp bruker automatisk åpningsvarsel.':''};when.addEventListener('change',syncNotify);syncNotify();body.append(notifyLabel);
   const save=el('button',tasks.length?'Lagre slippdato':'Legg til spørsmål først','secondary');save.type='button';save.disabled=!tasks.length;
   const msg=el('div',messages[pkg]||'','monthlyAdminMsg');
   save.onclick=async()=>{if(!when.value){msg.textContent='Velg tidspunkt først';return}save.disabled=true;msg.textContent='Lagrer…';try{
    const result=await call('admin_set_bonus_package_unlock',{package:pkg,opens_at:new Date(when.value).toISOString()});
-   messages[pkg]='✓ Slipp lagret for '+result.count+' spørsmål';D=await call('bootstrap');renderAdminBonus();renderBonus();
+   messages[pkg]='✓ Slipp lagret for '+result.count+' spørsmål';if(notify.checked&&new Date(result.opens_at).getTime()<=Date.now()){try{messages[pkg]+=' · '+await window.ehlNotifyBonusOpening(pkg,'')}catch(err){messages[pkg]+=' · Slipp lagret, men varsel feilet: '+err.message}}D=await call('bootstrap');renderAdminBonus();renderBonus();
   }catch(e){msg.textContent='Feil: '+e.message;save.disabled=false}};
   body.append(save,msg);
   tasks.forEach(t=>{
