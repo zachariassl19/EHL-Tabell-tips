@@ -18,17 +18,20 @@ function showSolved(){
  #easterSolvedModal::backdrop{background:#050810ed}
  #easterSolvedModal .eggScene{position:relative;height:170px;margin:auto;width:180px}
  #easterSolvedModal .eggShell{position:absolute;inset:14px 40px 10px;background:linear-gradient(135deg,#fff5c2,#dca94a 55%,#93601e);border-radius:50% 50% 46% 46% / 65% 65% 35% 35%;box-shadow:inset -8px -8px 20px #6b451c55}
- #easterSolvedModal .eggTop{clip-path:polygon(0 0,100% 0,100% 52%,76% 46%,59% 57%,41% 47%,22% 56%,0 49%);animation:eggTopHatch 1.5s ease-in-out both}
- #easterSolvedModal .eggBottom{clip-path:polygon(0 49%,22% 56%,41% 47%,59% 57%,76% 46%,100% 52%,100% 100%,0 100%);animation:eggBottomHatch 1.5s ease-in-out both}
- #easterSolvedModal .eggReward{position:absolute;left:0;right:0;top:65px;font-size:42px;font-weight:950;color:#ffe4a0;text-shadow:0 0 22px #f9ba40;animation:eggRewardRise 1.6s ease-out both}
- #easterSolvedModal .eggReveal{animation:eggReveal 1.7s both}
- @keyframes eggTopHatch{0%,38%{transform:translate(0)}45%{transform:rotate(-5deg)}52%{transform:rotate(5deg)}60%{transform:translateY(0)}100%{transform:translate(-28px,-65px) rotate(-35deg);opacity:.25}}
- @keyframes eggBottomHatch{0%,38%{transform:translate(0)}45%{transform:rotate(-5deg)}52%{transform:rotate(5deg)}60%{transform:translate(0)}100%{transform:translate(22px,30px) rotate(22deg);opacity:.8}}
- @keyframes eggRewardRise{0%,60%{opacity:0;transform:translateY(28px) scale(.4)}100%{opacity:1;transform:translateY(-30px) scale(1)}}
- @keyframes eggReveal{0%,65%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+ #easterSolvedModal .eggTop{clip-path:polygon(0 0,100% 0,100% 52%,76% 46%,59% 57%,41% 47%,22% 56%,0 49%);animation:eggTopHatch 5.8s ease-in-out both}
+ #easterSolvedModal .eggBottom{clip-path:polygon(0 49%,22% 56%,41% 47%,59% 57%,76% 46%,100% 52%,100% 100%,0 100%);animation:eggBottomHatch 5.8s ease-in-out both}
+ #easterSolvedModal .eggShell{transform-origin:50% 90%}
+ #easterSolvedModal .eggGlow{position:absolute;inset:-75px;pointer-events:none;background:repeating-conic-gradient(from 0deg,transparent 0deg 12deg,#ffdb7540 15deg 18deg,transparent 23deg 36deg);mask-image:radial-gradient(ellipse,#000,transparent 70%);animation:eggGlow 6.5s ease-out both}
+ #easterSolvedModal .eggReward{position:absolute;left:0;right:0;top:65px;font-size:42px;font-weight:950;color:#fff0b5;text-shadow:0 0 12px #fff7c9,0 0 35px #ffb53d,0 0 65px #ffd66c;animation:eggRewardRise 6.5s ease-out both}
+ #easterSolvedModal .eggReveal{animation:eggReveal 7s both}
+ @keyframes eggTopHatch{0%,8%{transform:rotate(0)}15%,29%{transform:rotate(-7deg)}22%,36%{transform:rotate(7deg)}43%{transform:rotate(-4deg)}49%{transform:rotate(4deg)}55%{transform:rotate(0)}65%{transform:translate(-5px,-8px) rotate(-5deg)}100%{transform:translate(-35px,-82px) rotate(-35deg);opacity:.25}}
+ @keyframes eggBottomHatch{0%,8%{transform:rotate(0)}15%,29%{transform:rotate(-7deg)}22%,36%{transform:rotate(7deg)}43%{transform:rotate(-4deg)}49%{transform:rotate(4deg)}55%,65%{transform:rotate(0)}100%{transform:translate(22px,30px) rotate(22deg);opacity:.8}}
+ @keyframes eggGlow{0%,52%{opacity:0;transform:scale(.2) rotate(0deg)}72%{opacity:.85;transform:scale(1) rotate(10deg)}100%{opacity:1;transform:scale(1.3) rotate(25deg)}}
+ @keyframes eggRewardRise{0%,55%{opacity:0;transform:translateY(28px) scale(.4)}65%{opacity:1;transform:translateY(15px) scale(.6)}100%{opacity:1;transform:translateY(-65px) scale(1.18)}}
+ @keyframes eggReveal{0%,80%{opacity:0;visibility:hidden;transform:translateY(8px)}100%{opacity:1;visibility:visible;transform:none}}
  @media(prefers-reduced-motion:reduce){#easterSolvedModal *{animation-duration:.01ms!important}}
  `;modal.append(style);
- const body=document.createElement('div');body.innerHTML='<div class="eggScene"><div class="eggShell eggBottom"></div><div class="eggShell eggTop"></div><div class="eggReward">+3</div></div><div class="eggReveal"><div class="ey">FUNNET</div><h2 style="font-size:30px;margin:8px 0">Du fant easter egget!</h2><p>Du har løst alle de skjulte sporene.</p><p class="eggResult" style="color:#ffe4a0;font-weight:900">+3 poeng</p><button class="primary" type="button">Ta meg tilbake</button></div>';modal.append(body);
+ const body=document.createElement('div');body.innerHTML='<div class="eggScene"><div class="eggGlow"></div><div class="eggShell eggBottom"></div><div class="eggShell eggTop"></div><div class="eggReward">+3</div></div><div class="eggReveal"><div class="ey">FUNNET</div><h2 style="font-size:30px;margin:8px 0">Du fant easter egget!</h2><p>Du har løst alle de skjulte sporene.</p><p class="eggResult" style="color:#ffe4a0;font-weight:900">+3 poeng</p><button class="primary" type="button">Ta meg tilbake</button></div>';modal.append(body);
  if(D?.user?.is_admin){modal.querySelector('.ey').textContent='FUNNET · TEST';modal.querySelector('.eggResult').textContent='+3 testpoeng (0 registrert)'}
  modal.querySelector('button').onclick=()=>modal.close();modal.addEventListener('close',()=>modal.remove());document.body.append(modal);modal.showModal();
 }
@@ -51,7 +54,7 @@ function decorateRules(){
  const btn=document.getElementById('easterHintBtn'),hint=document.getElementById('easterHintText'),row=document.getElementById('easterScoreRow');
  if(!btn||!hint||!row)return;
  row.onclick=null;row.style.cursor='';
- if(solved()||stage===route.length){btn.textContent=D.user.is_admin?'Test på nytt':'Funnet ✓';btn.disabled=!D.user.is_admin;hint.classList.remove('hidden');hint.textContent=D.user.is_admin?'🥚 Test fullført. Ingen poeng registrert.':'🥚 Funnet. Du har sikret deg de 3 skjulte poengene.';btn.onclick=D.user.is_admin?e=>{e.stopPropagation();stage=0;trophyClicks=0;openHint=false;decorateRules();place()}:null;return}
+ if(solved()||stage===route.length){btn.textContent=D.user.is_admin?'Test på nytt':'Funnet ✓';btn.disabled=!D.user.is_admin;hint.classList.remove('hidden');delete hint.dataset.msg;hint.textContent=D.user.is_admin?'🥚 Test fullført. Ingen poeng registrert.':'🥚 Funnet. Du har sikret deg de 3 skjulte poengene.';btn.onclick=D.user.is_admin?e=>{e.stopPropagation();stage=0;trophyClicks=0;openHint=false;decorateRules();place()}:null;return}
  btn.disabled=false;btn.textContent=openHint?'Skjul hint':'Hint';
  hint.classList.toggle('hidden',!openHint);
  const msg=route[stage]?.[4]||'Leter etter neste spor…';
@@ -81,7 +84,7 @@ function place(){
 function toast(msg){document.getElementById('eggToast')?.remove();const t=document.createElement('div');t.id='eggToast';t.style.cssText='position:fixed;bottom:72px;left:50%;transform:translateX(-50%);width:min(320px,85vw);z-index:4900;padding:14px;background:#192330;color:#e9e2d8;border:1px solid #465265;border-radius:12px;box-shadow:0 6px 30px #0008;font-size:13px';t.textContent=msg||'';document.body.append(t);setTimeout(()=>t.remove(),6500)}
 function confetti(){
  const m=document.getElementById('easterSolvedModal');if(!m||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- for(let i=0;i<160;i++){const p=document.createElement('i');p.style.cssText='position:fixed;pointer-events:none;z-index:99999;top:-20px;left:'+Math.random()*100+'vw;width:'+(5+Math.random()*7)+'px;height:'+(7+Math.random()*9)+'px;background:'+['#f9d66b','#b88628','#fff1a8','#e9ac36','#ffdf91'][i%5]+';border-radius:1px';m.append(p);const anim=p.animate([{transform:'translate(0,-10px) rotate(0deg)',opacity:0},{opacity:1,offset:.12},{transform:'translate('+((Math.random()-.5)*35)+'vw,110vh) rotate('+(360+Math.random()*900)+'deg)',opacity:1}],{delay:850+Math.random()*1300,duration:2200+Math.random()*2400,fill:'both'});anim.onfinish=()=>p.remove()}
+ for(let i=0;i<480;i++){const p=document.createElement('i');p.style.cssText='position:fixed;pointer-events:none;z-index:99999;top:-20px;left:'+Math.random()*100+'vw;width:'+(5+Math.random()*7)+'px;height:'+(7+Math.random()*9)+'px;background:'+['#f9d66b','#b88628','#fff1a8','#e9ac36','#ffdf91'][i%5]+';border-radius:1px';m.append(p);const anim=p.animate([{transform:'translate(0,-10px) rotate(0deg)',opacity:0},{opacity:1,offset:.12},{transform:'translate('+((Math.random()-.5)*35)+'vw,110vh) rotate('+(360+Math.random()*900)+'deg)',opacity:1}],{delay:3600+Math.random()*4200,duration:3200+Math.random()*2800,fill:'both'});anim.onfinish=()=>p.remove()}
 }
 async function liftTrophy(e){
  if(!eligible()||!e.isTrusted||stage!==9||busy||solved())return;
