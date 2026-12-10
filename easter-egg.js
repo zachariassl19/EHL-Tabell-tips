@@ -43,7 +43,8 @@ function decorateRules(){
  btn.disabled=false;btn.textContent=openHint?'Skjul hint':'Hint';
  hint.classList.toggle('hidden',!openHint);
  const msg=route[stage]?.[4]||'Leter etter neste spor…';
- if(hint.dataset.msg!==msg){hint.textContent=msg;hint.dataset.msg=msg}
+ // Keep the egg node intact when updating the hint.
+ if(hint.dataset.msg!==msg){const egg=hint.querySelector('.secret-egg-v3');hint.textContent=msg;hint.dataset.msg=msg;if(egg&&egg.dataset.stage===String(stage))hint.append(egg)}
  btn.onclick=e=>{e.stopPropagation();openHint=!openHint;decorateRules();place()};
 }
 function place(){
@@ -53,6 +54,7 @@ function place(){
  const [view,selector,color,size]=r;
  const section=document.getElementById(view+'View');
  let target=document.querySelector(selector);
+ if(stage===9&&(!target||!openHint||!target.getClientRects().length)){document.querySelectorAll('.secret-egg-v3').forEach(x=>x.remove());return}
  if(!target||!target.getClientRects().length)target=section?.querySelector('.card h2, .card h3, .card p');
  const current=document.querySelector('.secret-egg-v3');
  if(current&&current.dataset.stage===String(stage)&&current.parentElement===target&&section&&!section.classList.contains('hidden'))return;
