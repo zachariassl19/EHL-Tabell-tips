@@ -11,14 +11,26 @@ function solved(){
   return !!(t&&(D?.bonusPicks||[]).some(p=>p.task_id===t.id&&Number(p.points)===3));
 }
 function showSolved(){
-  document.getElementById('easterSolvedModal')?.remove();
-  const modal=document.createElement('div');modal.id='easterSolvedModal';
-  modal.style.cssText='position:fixed;inset:0;z-index:5000;background:rgba(2,5,10,.92);display:grid;place-items:center;padding:18px';
-  modal.innerHTML='<div style="width:min(520px,100%);padding:28px;border-radius:24px;border:1px solid #735025;background:radial-gradient(circle at 50% 0,rgba(255,122,0,.20),transparent 55%),#0d131d;text-align:center;box-shadow:0 30px 100px rgba(0,0,0,.6)"><div style="font-size:62px">🥚</div><div class="ey">FUNNET</div><h2 style="font-size:30px;margin:8px 0">Du fant easter egget!</h2><p style="color:#cbd5e1">Ikke verst. Det var ikke meningen at denne skulle være enkel.</p><div class="eggReward" style="font-size:34px;font-weight:950;color:#ffb56e;margin:16px 0">+3 poeng</div><button class="primary" type="button">Ta meg tilbake</button></div>';
-  if(D?.user?.is_admin){modal.querySelector('.ey').textContent='FUNNET · TEST';modal.querySelector('.eggReward').textContent='+3 testpoeng (0 registrert)';}
-  modal.querySelector('button').onclick=()=>modal.remove();
-  modal.onclick=e=>{if(e.target===modal)modal.remove()};
-  document.body.append(modal);
+ document.getElementById('easterSolvedModal')?.remove();
+ const modal=document.createElement('dialog');modal.id='easterSolvedModal';modal.setAttribute('aria-label','Du fant easter egget!');
+ const style=document.createElement('style');style.textContent=`
+ #easterSolvedModal{position:fixed;inset:0;margin:auto;width:min(520px,92vw);max-height:90vh;overflow:visible;padding:28px;border:1px solid #b38a42;border-radius:26px;background:radial-gradient(ellipse at top,#60451d,#101725 65%);color:#fff;text-align:center;box-shadow:0 0 80px #c99c4355}
+ #easterSolvedModal::backdrop{background:#050810ed}
+ #easterSolvedModal .eggScene{position:relative;height:170px;margin:auto;width:180px}
+ #easterSolvedModal .eggShell{position:absolute;inset:14px 40px 10px;background:linear-gradient(135deg,#fff5c2,#dca94a 55%,#93601e);border-radius:50% 50% 46% 46% / 65% 65% 35% 35%;box-shadow:inset -8px -8px 20px #6b451c55}
+ #easterSolvedModal .eggTop{clip-path:polygon(0 0,100% 0,100% 52%,76% 46%,59% 57%,41% 47%,22% 56%,0 49%);animation:eggTopHatch 1.5s ease-in-out both}
+ #easterSolvedModal .eggBottom{clip-path:polygon(0 49%,22% 56%,41% 47%,59% 57%,76% 46%,100% 52%,100% 100%,0 100%);animation:eggBottomHatch 1.5s ease-in-out both}
+ #easterSolvedModal .eggReward{position:absolute;left:0;right:0;top:65px;font-size:42px;font-weight:950;color:#ffe4a0;text-shadow:0 0 22px #f9ba40;animation:eggRewardRise 1.6s ease-out both}
+ #easterSolvedModal .eggReveal{animation:eggReveal 1.7s both}
+ @keyframes eggTopHatch{0%,38%{transform:translate(0)}45%{transform:rotate(-5deg)}52%{transform:rotate(5deg)}60%{transform:translateY(0)}100%{transform:translate(-28px,-65px) rotate(-35deg);opacity:.25}}
+ @keyframes eggBottomHatch{0%,38%{transform:translate(0)}45%{transform:rotate(-5deg)}52%{transform:rotate(5deg)}60%{transform:translate(0)}100%{transform:translate(22px,30px) rotate(22deg);opacity:.8}}
+ @keyframes eggRewardRise{0%,60%{opacity:0;transform:translateY(28px) scale(.4)}100%{opacity:1;transform:translateY(-30px) scale(1)}}
+ @keyframes eggReveal{0%,65%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+ @media(prefers-reduced-motion:reduce){#easterSolvedModal *{animation-duration:.01ms!important}}
+ `;modal.append(style);
+ const body=document.createElement('div');body.innerHTML='<div class="eggScene"><div class="eggShell eggBottom"></div><div class="eggShell eggTop"></div><div class="eggReward">+3</div></div><div class="eggReveal"><div class="ey">FUNNET</div><h2 style="font-size:30px;margin:8px 0">Du fant easter egget!</h2><p>Du har løst alle de skjulte sporene.</p><p class="eggResult" style="color:#ffe4a0;font-weight:900">+3 poeng</p><button class="primary" type="button">Ta meg tilbake</button></div>';modal.append(body);
+ if(D?.user?.is_admin){modal.querySelector('.ey').textContent='FUNNET · TEST';modal.querySelector('.eggResult').textContent='+3 testpoeng (0 registrert)'}
+ modal.querySelector('button').onclick=()=>modal.close();modal.addEventListener('close',()=>modal.remove());document.body.append(modal);modal.showModal();
 }
 
 const route=[
@@ -31,15 +43,15 @@ const route=[
 ['live','#liveView h2','#778899',8,'Isen kaller igjen.'],
 ['tips','#tipsView .tiny','#8e9aa9',9,'Vend tilbake til spådommene før sesongen.'],
 ['rules','#easterScoreRow','#8d806d',10,'En linje i regnskapet skjuler noe ekstra.'],
-['rules','#easterHintText','#b88d51',12,'Hemmeligheten er nær. Les hintet en siste gang.']
+['nm','#easterNmTrophy','#b88d51',12,'Du er nesten i mål. En kongepokal løftes ikke på første forsøk.']
 ];
-let stage=null,who=null,busy=false,loading=false,openHint=false;
+let stage=null,who=null,busy=false,loading=false,openHint=false,trophyClicks=0;
 function eligible(){return typeof D!=='undefined'&&D?.user&&!document.getElementById('app')?.classList.contains('hidden')}
 function decorateRules(){
  const btn=document.getElementById('easterHintBtn'),hint=document.getElementById('easterHintText'),row=document.getElementById('easterScoreRow');
  if(!btn||!hint||!row)return;
  row.onclick=null;row.style.cursor='';
- if(solved()||stage===route.length){btn.textContent=D.user.is_admin?'Test på nytt':'Funnet ✓';btn.disabled=!D.user.is_admin;hint.classList.remove('hidden');hint.textContent=D.user.is_admin?'🥚 Test fullført. Ingen poeng registrert.':'🥚 Funnet. Du har sikret deg de 3 skjulte poengene.';btn.onclick=D.user.is_admin?e=>{e.stopPropagation();stage=0;openHint=false;decorateRules();place()}:null;return}
+ if(solved()||stage===route.length){btn.textContent=D.user.is_admin?'Test på nytt':'Funnet ✓';btn.disabled=!D.user.is_admin;hint.classList.remove('hidden');hint.textContent=D.user.is_admin?'🥚 Test fullført. Ingen poeng registrert.':'🥚 Funnet. Du har sikret deg de 3 skjulte poengene.';btn.onclick=D.user.is_admin?e=>{e.stopPropagation();stage=0;trophyClicks=0;openHint=false;decorateRules();place()}:null;return}
  btn.disabled=false;btn.textContent=openHint?'Skjul hint':'Hint';
  hint.classList.toggle('hidden',!openHint);
  const msg=route[stage]?.[4]||'Leter etter neste spor…';
@@ -54,7 +66,7 @@ function place(){
  const [view,selector,color,size]=r;
  const section=document.getElementById(view+'View');
  let target=document.querySelector(selector);
- if(stage===9&&(!target||!openHint||!target.getClientRects().length)){document.querySelectorAll('.secret-egg-v3').forEach(x=>x.remove());return}
+ if(stage===9){document.querySelectorAll('.secret-egg-v3').forEach(x=>x.remove());return}
  if(!target||!target.getClientRects().length)target=section?.querySelector('.card h2, .card h3, .card p');
  const current=document.querySelector('.secret-egg-v3');
  if(current&&current.dataset.stage===String(stage)&&current.parentElement===target&&section&&!section.classList.contains('hidden'))return;
@@ -64,11 +76,29 @@ function place(){
  b.innerHTML='<svg aria-hidden="true" width="'+size+'" height="'+(size+3)+'" viewBox="0 0 20 24"><path fill="'+color+'" d="M10 1C5 1 1 11 1 16a9 8 0 0 0 18 0C19 11 15 1 10 1Z"/><path d="M4 15l4 2 4-3 4 2" stroke="'+color+'" stroke-opacity=".5" fill="none"/></svg>';
  b.onclick=async e=>{e.preventDefault();e.stopPropagation();if(!e.isTrusted||busy||b.dataset.stage!==String(stage))return;busy=true;const before=stage;try{const event=before===9?'v3_claim':'v3_tab_'+route[before][0];const res=D.user.is_admin?{stage:before+1,solved:before===route.length-1}:await call('easter_step',{event});if(res.solved){stage=route.length;b.remove();showSolved();confetti();if(!D.user.is_admin){try{D=await call('bootstrap');renderLb();renderRules()}catch(err){console.error('Easter egg score refresh',err)}}}else if(Number.isInteger(res.stage)&&res.stage>before){stage=res.stage;b.remove();toast(route[stage]?.[4]);decorateRules()}}catch(err){console.error('Easter egg step',err);toast('Kunne ikke lagre egget. Prøv igjen.')}finally{busy=false;place()}};
  target.append(b);
- if(stage===9){b.style.pointerEvents='auto';b.style.touchAction='manipulation';b.style.position='relative';b.style.zIndex='1';}
+ 
 }
 function toast(msg){document.getElementById('eggToast')?.remove();const t=document.createElement('div');t.id='eggToast';t.style.cssText='position:fixed;bottom:72px;left:50%;transform:translateX(-50%);width:min(320px,85vw);z-index:4900;padding:14px;background:#192330;color:#e9e2d8;border:1px solid #465265;border-radius:12px;box-shadow:0 6px 30px #0008;font-size:13px';t.textContent=msg||'';document.body.append(t);setTimeout(()=>t.remove(),6500)}
-function confetti(){const m=document.getElementById('easterSolvedModal');if(!m||matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<42;i++){const p=document.createElement('i');p.style.cssText='position:absolute;pointer-events:none;top:-15px;left:'+Math.random()*100+'%;width:6px;height:10px;background:'+['#eeb053','#ff8b35','#d7e0ef','#496994'][i%4];m.append(p);p.animate([{transform:'translateY(0) rotate(0deg)',opacity:1},{transform:'translateY(100vh) rotate(540deg)',opacity:0}],{duration:1500+Math.random()*1800,fill:'forwards'}).onfinish=()=>p.remove()}}
-async function refresh(){if(!eligible()){who=null;stage=null;place();return}const id=D.user.slug;if(who!==id){who=id;stage=null;openHint=false;document.querySelectorAll('.secret-egg-v3').forEach(x=>x.remove())}if(stage===null&&!loading){loading=true;try{const r=D.user.is_admin?{stage:0,solved:false}:await call('easter_step',{event:'status'});if(who===id){stage=r.solved?route.length:r.stage??null}}catch{}finally{loading=false}}place()}
+function confetti(){
+ const m=document.getElementById('easterSolvedModal');if(!m||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ for(let i=0;i<160;i++){const p=document.createElement('i');p.style.cssText='position:fixed;pointer-events:none;z-index:99999;top:-20px;left:'+Math.random()*100+'vw;width:'+(5+Math.random()*7)+'px;height:'+(7+Math.random()*9)+'px;background:'+['#f9d66b','#b88628','#fff1a8','#e9ac36','#ffdf91'][i%5]+';border-radius:1px';m.append(p);const anim=p.animate([{transform:'translate(0,-10px) rotate(0deg)',opacity:0},{opacity:1,offset:.12},{transform:'translate('+((Math.random()-.5)*35)+'vw,110vh) rotate('+(360+Math.random()*900)+'deg)',opacity:1}],{delay:850+Math.random()*1300,duration:2200+Math.random()*2400,fill:'both'});anim.onfinish=()=>p.remove()}
+}
+async function liftTrophy(e){
+ if(!eligible()||!e.isTrusted||stage!==9||busy||solved())return;
+ if(!e.target.closest?.('#easterNmTrophy,#nmOpen .nmTrophy,#nmOpen .nmTrophyFallback'))return;
+ if(document.getElementById('nmView')?.classList.contains('hidden'))return;
+ e.preventDefault();e.stopPropagation();trophyClicks++;
+ if(trophyClicks<5)return;
+ busy=true;
+ try{
+  const res=D.user.is_admin?{stage:route.length,solved:true}:await call('easter_step',{event:'v3_claim'});
+  if(res.solved){stage=route.length;showSolved();confetti();if(!D.user.is_admin){try{D=await call('bootstrap');renderLb();renderRules()}catch(err){console.error('Easter egg score refresh',err)}}}
+  else{trophyClicks=4;toast('Kunne ikke fullføre utfordringen. Prøv igjen.')}
+ }catch(err){trophyClicks=4;console.error('Easter egg claim',err);toast('Kunne ikke lagre egget. Prøv igjen.')}
+ finally{busy=false;place()}
+}
+async function refresh(){if(!eligible()){who=null;stage=null;trophyClicks=0;place();return}const id=D.user.slug;if(who!==id){who=id;stage=null;trophyClicks=0;openHint=false;document.querySelectorAll('.secret-egg-v3').forEach(x=>x.remove())}if(stage===null&&!loading){loading=true;try{const r=D.user.is_admin?{stage:0,solved:false}:await call('easter_step',{event:'status'});if(who===id){stage=r.solved?route.length:r.stage??null}}catch{}finally{loading=false}}place()}
 setInterval(refresh,700);
-document.addEventListener('click',e=>{const b=e.target.closest?.('.secret-egg-v3');if(b&&b.dataset.stage==='9'&&stage===9&&e.isTrusted){b.onclick(e);return}if(e.target.closest?.('.tab[data-view]'))setTimeout(refresh,50)},true);
+document.addEventListener('click',liftTrophy,true);
+document.addEventListener('click',e=>{if(e.target.closest?.('.tab[data-view]'))setTimeout(refresh,50)});
 })();
