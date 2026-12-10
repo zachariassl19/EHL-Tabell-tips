@@ -14,20 +14,20 @@ function showSolved(){
  document.getElementById('easterSolvedModal')?.remove();
  const modal=document.createElement('dialog');modal.id='easterSolvedModal';modal.setAttribute('aria-label','Du fant easter egget!');
  const style=document.createElement('style');style.textContent=`
- #easterSolvedModal{position:fixed;inset:0;margin:auto;width:min(520px,92vw);max-height:90vh;overflow:visible;padding:28px;border:1px solid #b38a42;border-radius:26px;background:radial-gradient(ellipse at top,#60451d,#101725 65%);color:#fff;text-align:center;box-shadow:0 0 80px #c99c4355}
+ #easterSolvedModal{position:fixed;inset:0;margin:auto;width:min(520px,92vw);max-height:94dvh;overflow:visible;padding:clamp(12px,3vw,24px);border:1px solid #b38a42;border-radius:26px;background:radial-gradient(ellipse at top,#60451d,#101725 65%);color:#fff;text-align:center;box-shadow:0 0 80px #c99c4355}
  #easterSolvedModal::backdrop{background:#050810ed}
- #easterSolvedModal .eggScene{position:relative;height:170px;margin:auto;width:180px}
- #easterSolvedModal .eggShell{position:absolute;inset:14px 40px 10px;background:linear-gradient(135deg,#fff5c2,#dca94a 55%,#93601e);border-radius:50% 50% 46% 46% / 65% 65% 35% 35%;box-shadow:inset -8px -8px 20px #6b451c55}
+ #easterSolvedModal .eggScene{position:relative;height:clamp(165px,32dvh,240px);margin:auto;width:100%;overflow:hidden;isolation:isolate}
+ #easterSolvedModal .eggShell{position:absolute;width:94px;height:132px;left:calc(50% - 47px);top:calc(50% - 42px);background:linear-gradient(135deg,#fff5c2,#dca94a 55%,#93601e);border-radius:50% 50% 46% 46% / 65% 65% 35% 35%;box-shadow:inset -8px -8px 20px #6b451c55}
  #easterSolvedModal .eggTop{clip-path:polygon(0 0,100% 0,100% 52%,76% 46%,59% 57%,41% 47%,22% 56%,0 49%);animation:eggTopHatch 5.8s ease-in-out both}
  #easterSolvedModal .eggBottom{clip-path:polygon(0 49%,22% 56%,41% 47%,59% 57%,76% 46%,100% 52%,100% 100%,0 100%);animation:eggBottomHatch 5.8s ease-in-out both}
  #easterSolvedModal .eggShell{transform-origin:50% 90%}
- #easterSolvedModal .eggGlow{position:absolute;inset:-75px;pointer-events:none;background:repeating-conic-gradient(from 0deg,transparent 0deg 12deg,#ffdb7540 15deg 18deg,transparent 23deg 36deg);mask-image:radial-gradient(ellipse,#000,transparent 70%);animation:eggGlow 6.5s ease-out both}
- #easterSolvedModal .eggReward{position:absolute;left:0;right:0;top:65px;font-size:42px;font-weight:950;color:#fff0b5;text-shadow:0 0 12px #fff7c9,0 0 35px #ffb53d,0 0 65px #ffd66c;animation:eggRewardRise 6.5s ease-out both}
- #easterSolvedModal .eggReveal{animation:eggReveal 7s both}
- @keyframes eggTopHatch{0%,8%{transform:rotate(0)}15%,29%{transform:rotate(-7deg)}22%,36%{transform:rotate(7deg)}43%{transform:rotate(-4deg)}49%{transform:rotate(4deg)}55%{transform:rotate(0)}65%{transform:translate(-5px,-8px) rotate(-5deg)}100%{transform:translate(-35px,-82px) rotate(-35deg);opacity:.25}}
- @keyframes eggBottomHatch{0%,8%{transform:rotate(0)}15%,29%{transform:rotate(-7deg)}22%,36%{transform:rotate(7deg)}43%{transform:rotate(-4deg)}49%{transform:rotate(4deg)}55%,65%{transform:rotate(0)}100%{transform:translate(22px,30px) rotate(22deg);opacity:.8}}
+ #easterSolvedModal .eggGlow{position:absolute;inset:0;pointer-events:none;background:repeating-conic-gradient(from 0deg,transparent 0deg 12deg,#ffdb7540 15deg 18deg,transparent 23deg 36deg);mask-image:radial-gradient(ellipse,#000,transparent 70%);animation:eggGlow 6.5s ease-out both}
+ #easterSolvedModal .eggReward{position:absolute;left:0;right:0;top:calc(50% - 20px);font-size:42px;font-weight:950;color:#fff0b5;text-shadow:0 0 12px #fff7c9,0 0 35px #ffb53d,0 0 65px #ffd66c;animation:eggRewardRise 6.5s ease-out both}
+ #easterSolvedModal .eggReveal{animation:eggReveal 7s both} #easterSolvedModal .eggReveal p{margin:8px 0} #easterSolvedModal .eggReveal h2{font-size:clamp(21px,4vw,30px)!important}
+ @keyframes eggTopHatch{0%,8%{transform:rotate(0)}15%,29%{transform:rotate(-7deg)}22%,36%{transform:rotate(7deg)}43%{transform:rotate(-4deg)}49%{transform:rotate(4deg)}55%{transform:rotate(0)}65%{transform:translate(-5px,-8px) rotate(-5deg)}100%{transform:translate(-62px,-35px) rotate(-35deg);opacity:0}}
+ @keyframes eggBottomHatch{0%,8%{transform:rotate(0)}15%,29%{transform:rotate(-7deg)}22%,36%{transform:rotate(7deg)}43%{transform:rotate(-4deg)}49%{transform:rotate(4deg)}55%,65%{transform:rotate(0)}100%{transform:translate(62px,10px) rotate(22deg);opacity:0}}
  @keyframes eggGlow{0%,52%{opacity:0;transform:scale(.2) rotate(0deg)}72%{opacity:.85;transform:scale(1) rotate(10deg)}100%{opacity:1;transform:scale(1.3) rotate(25deg)}}
- @keyframes eggRewardRise{0%,55%{opacity:0;transform:translateY(28px) scale(.4)}65%{opacity:1;transform:translateY(15px) scale(.6)}100%{opacity:1;transform:translateY(-65px) scale(1.18)}}
+ @keyframes eggRewardRise{0%,55%{opacity:0;transform:translateY(28px) scale(.4)}65%{opacity:1;transform:translateY(15px) scale(.6)}100%{opacity:1;transform:translateY(-22px) scale(1.18)}}
  @keyframes eggReveal{0%,80%{opacity:0;visibility:hidden;transform:translateY(8px)}100%{opacity:1;visibility:visible;transform:none}}
  @media(prefers-reduced-motion:reduce){#easterSolvedModal *{animation-duration:.01ms!important}}
  `;modal.append(style);
@@ -84,7 +84,8 @@ function place(){
 function toast(msg){document.getElementById('eggToast')?.remove();const t=document.createElement('div');t.id='eggToast';t.style.cssText='position:fixed;bottom:72px;left:50%;transform:translateX(-50%);width:min(320px,85vw);z-index:4900;padding:14px;background:#192330;color:#e9e2d8;border:1px solid #465265;border-radius:12px;box-shadow:0 6px 30px #0008;font-size:13px';t.textContent=msg||'';document.body.append(t);setTimeout(()=>t.remove(),6500)}
 function confetti(){
  const m=document.getElementById('easterSolvedModal');if(!m||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- for(let i=0;i<480;i++){const p=document.createElement('i');p.style.cssText='position:fixed;pointer-events:none;z-index:99999;top:-20px;left:'+Math.random()*100+'vw;width:'+(5+Math.random()*7)+'px;height:'+(7+Math.random()*9)+'px;background:'+['#f9d66b','#b88628','#fff1a8','#e9ac36','#ffdf91'][i%5]+';border-radius:1px';m.append(p);const anim=p.animate([{transform:'translate(0,-10px) rotate(0deg)',opacity:0},{opacity:1,offset:.12},{transform:'translate('+((Math.random()-.5)*35)+'vw,110vh) rotate('+(360+Math.random()*900)+'deg)',opacity:1}],{delay:3600+Math.random()*4200,duration:3200+Math.random()*2800,fill:'both'});anim.onfinish=()=>p.remove()}
+ const c=document.createElement('canvas');c.setAttribute('aria-hidden','true');c.style.cssText='position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none;z-index:99999';m.append(c);
+ const ctx=c.getContext('2d');if(!ctx){c.remove();return}let w,h,dpr;function resize(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,2);c.width=w*dpr;c.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}resize();const colors=['#f9d66b','#b88628','#fff1a8','#e9ac36','#ffdf91'];const bits=Array.from({length:480},(_,i)=>({x:Math.random(),delay:3.6+Math.random()*4.2,dur:3.2+Math.random()*2.8,drift:(Math.random()-.5)*.35,rot:Math.random()*6,spin:(Math.random()-.5)*10,size:5+Math.random()*7,color:colors[i%5]}));const start=performance.now();function frame(now){if(!m.isConnected||!m.open){c.remove();return}if(w!==innerWidth||h!==innerHeight)resize();const t=(now-start)/1000;ctx.clearRect(0,0,w,h);for(const p of bits){const u=(t-p.delay)/p.dur;if(u<0||u>1)continue;ctx.save();ctx.translate((p.x+p.drift*u)*w+Math.sin(u*9+p.rot)*15,-20+u*(h+40));ctx.rotate(p.rot+p.spin*u);ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*1.5);ctx.restore()}if(t<14)requestAnimationFrame(frame);else c.remove()}requestAnimationFrame(frame)
 }
 async function liftTrophy(e){
  if(!eligible()||!e.isTrusted||stage!==9||busy||solved())return;
