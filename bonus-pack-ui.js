@@ -40,7 +40,7 @@ css.textContent=[
  '.packGameDate small{display:block;font-size:11px;color:#aeb8ca;font-weight:700}',
  '.packGameOpponent{font-size:13px;font-weight:900;color:#f4f7fc;overflow-wrap:anywhere}',
  '.packGameSubtitle{font-size:11px;color:#acbdd0;line-height:1.4;margin-top:3px}',
- '.packGameResult{font-weight:900}.packGameResult.win{color:#8ee1aa}.packGameResult.loss{color:#ff929a}',
+ '.packGameResult{font-weight:900}.packGameResult.win{color:#8ee1aa}.packGameResult.loss{color:#ff929a}.packGameResult.onePoint{color:#ffad55}',
  '@media(max-width:740px){.packGamesList{grid-template-columns:1fr}}',
  '@media(min-width:800px){.packGrid{grid-template-columns:repeat(5,minmax(0,1fr))}.packTaskList,.bonusSeasonList{grid-template-columns:repeat(2,minmax(0,1fr))}}',
  '@media(max-width:460px){.packTile{min-height:132px;padding:12px}.packTitle{font-size:16px}.packIcon{font-size:27px}.packHeading{align-items:flex-start;flex-direction:column}}'
@@ -142,7 +142,11 @@ function renderFixtures(parent,pkg){
    const label=' · '+(result.win?'Seier ':'Tap ')+result.score;
    const outcome=addText(location,'span','packGameResult '+(result.win?'win':'loss'),label);
    if(Math.abs(Number(g.goals)-Number(g.against))===1)
-    loadDecisions().then(entries=>{outcome.textContent=label+decisionText(g,entries?.[g.date])});
+    loadDecisions().then(entries=>{
+     const suffix=decisionText(g,entries?.[g.date]);
+     if(!result.win&&suffix)outcome.className='packGameResult onePoint';
+     outcome.textContent=label+suffix;
+    });
   }
   row.append(when,opponent);list.append(row);
  });
