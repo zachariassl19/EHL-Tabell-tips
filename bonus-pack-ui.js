@@ -32,6 +32,7 @@ css.textContent=[
  '.packTileOpponents{font-size:11px;line-height:1.4;color:#d1d9e7;min-height:31px;overflow-wrap:anywhere}',
  '.packGames{border:1px solid #314158;border-radius:15px;background:#0b1420;padding:14px;margin:14px 0 17px;min-width:0}',
  '.packGamesTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 6px}',
+ '.packGameTotals{display:flex;align-items:center;gap:10px;margin-left:auto}.packPoints{border:1px solid #795533;background:#30251f;color:#ffcb91;padding:5px 10px;border-radius:9px;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}',
  '.packGamesTitle h4{font-size:16px;color:#f5f8fc;margin:0}',
  '.packGamesCaption{font-size:11px;color:#9fb2c9;line-height:1.5;margin:0 0 11px}',
  '.packGamesList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
@@ -113,12 +114,53 @@ function fixtureResult(g){
  if(scored===allowed)return null;
  return {win:scored>allowed,score:scored+'–'+allowed};
 }
+let fixtureTimer;
+function packPoints(games,entries){
+ let points=0,pending=false;
+ for(const g of games){
+  const result=fixtureResult(g);
+  if(!result)continue;
+  const entry=entries?.[g.date],extra=decisionText(g,entry);
+  if(Math.abs(Number(g.goals)-Number(g.against))===1&&!extra&&
+    !(entry?.decision==='REG'&&entry.score===Number(g.goals)+'-'+Number(g.against)))pending=true;
+  points+=extra?(result.win?2:1):(result.win?3:0);
+ }
+ return points+'/'+(games.length*3)+' poeng'+(pending?' (foreløpig)':'');
+}
+function watchFixtures(wrap,pkg){
+ clearTimeout(fixtureTimer);
+ async function refresh(){
+  if(!wrap.isConnected)return;
+  if(!document.hidden&&wrap.getClientRects().length){
+   try{
+    const fresh=await call('bootstrap');
+    if(!wrap.isConnected)return;
+    if(Array.isArray(fresh?.monthlyFixtures)&&fresh.monthlyFixtures.some(g=>g.date?.slice(0,7)===pkg)){
+     D.monthlyFixtures=fresh.monthlyFixtures;
+     decisions=null;
+     const fragment=document.createDocumentFragment();
+     renderFixtures(fragment,pkg);
+     wrap.replaceWith(fragment);
+     return;
+    }
+   }catch(e){console.warn('Kunne ikke oppdatere kampene',e)}
+  }
+  if(wrap.isConnected)fixtureTimer=setTimeout(refresh,300000);
+ }
+ fixtureTimer=setTimeout(refresh,300000);
+}
 function renderFixtures(parent,pkg){
  const games=fixturesFor(pkg),wrap=document.createElement('section');
  wrap.className='packGames';
  const title=document.createElement('div');title.className='packGamesTitle';
  addText(title,'h4','','🏒 Storhamars kamper');
- addText(title,'span','packMeta',games.length+(games.length===1?' kamp':' kamper'));
+ const totals=addText(title,'div','packGameTotals','');
+ addText(totals,'span','packMeta',games.length+(games.length===1?' kamp':' kamper'));
+ if(games.length){
+  const badge=addText(totals,'span','packPoints','…/'+games.length*3+' poeng');
+  badge.title='Storhamars poeng av alle mulige i måneden. Foreløpig ved ubekreftet avgjørelsesmåte.';
+  loadDecisions().then(entries=>{badge.textContent=packPoints(games,entries)});
+ }
  wrap.append(title);
  if(!games.length){
   addText(wrap,'p','packGamesCaption','Ingen kamper funnet i den oppdaterte terminlisten. Sjekk HockeyLive for siste informasjon.');
@@ -150,7 +192,7 @@ function renderFixtures(parent,pkg){
   }
   row.append(when,opponent);list.append(row);
  });
- wrap.append(list);parent.append(wrap);
+ wrap.append(list);parent.append(wrap);watchFixtures(wrap,pkg);
 }
 function isHiddenBeforeOpen(t,now){
  return !D.user.is_admin && t.status!=='settled' && (t.status==='draft'||(!!t.opens_at&&new Date(t.opens_at).getTime()>now));
