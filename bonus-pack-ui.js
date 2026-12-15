@@ -40,7 +40,7 @@ css.textContent=[
  '.packGameDate small{display:block;font-size:11px;color:#aeb8ca;font-weight:700}',
  '.packGameOpponent{font-size:13px;font-weight:900;color:#f4f7fc;overflow-wrap:anywhere}',
  '.packGameSubtitle{font-size:11px;color:#acbdd0;line-height:1.4;margin-top:3px}',
- '.packGameResult{font-weight:900;color:#8ee1aa}',
+ '.packGameResult{font-weight:900}.packGameResult.win{color:#8ee1aa}.packGameResult.loss{color:#ff929a}',
  '@media(max-width:740px){.packGamesList{grid-template-columns:1fr}}',
  '@media(min-width:800px){.packGrid{grid-template-columns:repeat(5,minmax(0,1fr))}.packTaskList,.bonusSeasonList{grid-template-columns:repeat(2,minmax(0,1fr))}}',
  '@media(max-width:460px){.packTile{min-height:132px;padding:12px}.packTitle{font-size:16px}.packIcon{font-size:27px}.packHeading{align-items:flex-start;flex-direction:column}}'
@@ -95,19 +95,28 @@ function fixtureDate(date){
  const [y,m,d]=date.split('-').map(Number);
  return new Intl.DateTimeFormat('nb-NO',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,d,12)));
 }
+function fixtureResult(g){
+ const valid=n=>Number.isSafeInteger(n)&&n>=0 || typeof n==='string'&&/^\d+$/.test(n)&&Number.isSafeInteger(Number(n));
+ if(!g.finished||!valid(g.goals)||!valid(g.against))return null;
+ const scored=Number(g.goals),allowed=Number(g.against);
+ if(scored===allowed)return null;
+ return {win:scored>allowed,score:scored+'–'+allowed};
+}
 function renderFixtures(parent,pkg){
  const games=fixturesFor(pkg),wrap=document.createElement('section');
  wrap.className='packGames';
  const title=document.createElement('div');title.className='packGamesTitle';
  addText(title,'h4','','🏒 Storhamars kamper');
- addText(title,'span','packMeta',games.length+' kamper');
+ addText(title,'span','packMeta',games.length+(games.length===1?' kamp':' kamper'));
  wrap.append(title);
  if(!games.length){
   addText(wrap,'p','packGamesCaption','Ingen kamper funnet i den oppdaterte terminlisten. Sjekk HockeyLive for siste informasjon.');
   parent.append(wrap);return;
  }
  const home=games.filter(g=>g.home).length,away=games.length-home;
- addText(wrap,'p','packGamesCaption',home+' hjemme · '+away+' borte · Kilde: HockeyLive. Datoer og tider kan endres.');
+ const results=games.map(fixtureResult).filter(Boolean),wins=results.filter(r=>r.win).length;
+ const form=results.length?' · '+wins+(wins===1?' seier':' seire')+' · '+(results.length-wins)+' tap':'';
+ addText(wrap,'p','packGamesCaption',home+' hjemme · '+away+' borte'+form+' · Kilde: HockeyLive'+(results.length<games.length?'. Datoer og tider kan endres.':''));
  const list=document.createElement('div');list.className='packGamesList';
  games.forEach(g=>{
   const row=document.createElement('div');row.className='packGameRow';
@@ -116,8 +125,9 @@ function renderFixtures(parent,pkg){
   addText(when,'small','packGameSubtitle',g.time?'kl. '+g.time:'Tid ikke satt');
   const opponent=document.createElement('div');
   addText(opponent,'div','packGameOpponent',String(g.opponent||'Ukjent lag'));
-  const finished=g.finished&&Number.isInteger(Number(g.goals))&&Number.isInteger(Number(g.against))&&g.goals!==null&&g.against!==null;
-  addText(opponent,'div','packGameSubtitle'+(finished?' packGameResult':''),(g.home?'🏠 Hjemme':'🚌 Borte')+(finished?' · Resultat '+g.goals+'–'+g.against:''));
+  const result=fixtureResult(g);
+  const location=addText(opponent,'div','packGameSubtitle',g.home?'🏠 Hjemme':'🚌 Borte');
+  if(result)addText(location,'span','packGameResult '+(result.win?'win':'loss'),' · '+(result.win?'Seier ':'Tap ')+result.score);
   row.append(when,opponent);list.append(row);
  });
  wrap.append(list);parent.append(wrap);
