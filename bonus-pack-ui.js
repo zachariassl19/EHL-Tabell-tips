@@ -95,6 +95,17 @@ function fixtureDate(date){
  const [y,m,d]=date.split('-').map(Number);
  return new Intl.DateTimeFormat('nb-NO',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,d,12)));
 }
+let decisions;
+function loadDecisions(){
+ if(!decisions)decisions=fetch('./storhamar-decisions.json',{cache:'no-store'})
+  .then(r=>{if(!r.ok)throw Error('Kampavgjørelser');return r.json()})
+  .catch(()=>{decisions=null;return {}});
+ return decisions;
+}
+function decisionText(g,entry){
+ if(!entry||entry.score!==Number(g.goals)+'-'+Number(g.against))return '';
+ return entry.decision==='SO'?' etter straffer':entry.decision==='OT'?' etter OT':'';
+}
 function fixtureResult(g){
  const valid=n=>Number.isSafeInteger(n)&&n>=0 || typeof n==='string'&&/^\d+$/.test(n)&&Number.isSafeInteger(Number(n));
  if(!g.finished||!valid(g.goals)||!valid(g.against))return null;
@@ -127,7 +138,12 @@ function renderFixtures(parent,pkg){
   addText(opponent,'div','packGameOpponent',String(g.opponent||'Ukjent lag'));
   const result=fixtureResult(g);
   const location=addText(opponent,'div','packGameSubtitle',g.home?'🏠 Hjemme':'🚌 Borte');
-  if(result)addText(location,'span','packGameResult '+(result.win?'win':'loss'),' · '+(result.win?'Seier ':'Tap ')+result.score);
+  if(result){
+   const label=' · '+(result.win?'Seier ':'Tap ')+result.score;
+   const outcome=addText(location,'span','packGameResult '+(result.win?'win':'loss'),label);
+   if(Math.abs(Number(g.goals)-Number(g.against))===1)
+    loadDecisions().then(entries=>{outcome.textContent=label+decisionText(g,entries?.[g.date])});
+  }
   row.append(when,opponent);list.append(row);
  });
  wrap.append(list);parent.append(wrap);
