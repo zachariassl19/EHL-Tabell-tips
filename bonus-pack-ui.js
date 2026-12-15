@@ -15,6 +15,11 @@ const months=['','januar','februar','mars','april','mai','juni','juli','august',
 const monthAlias={jan:1,feb:2,mar:3,apr:4,mai:5,may:5,jun:6,jul:7,aug:8,sep:9,okt:10,oct:10,nov:11,des:12,dec:12};
 const css=document.createElement('style');
 css.textContent=[
+ '#bonusTasks .card.compactResult{padding:14px 16px;border:1px solid #283443;border-radius:12px;background:#101923;box-shadow:none;min-width:0;align-self:start;overflow-wrap:anywhere}',
+ '#bonusTasks .compactResult h3{font-size:15px;line-height:1.35;margin:0;color:#f4f7fb;letter-spacing:normal}.compactResult .answerHead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}',
+ '#bonusTasks .compactResult .resultLine{font-size:14px;font-weight:800;margin:0;color:#ffcb91;white-space:nowrap;font-variant-numeric:tabular-nums}.compactResult .answerRow{display:flex;flex-wrap:wrap;gap:5px 16px;align-items:baseline;color:#aab9ca;font-size:13px;margin-top:9px}.answerRow b{color:#edf3fa}.answerRow .hit{color:#8ee1aa}.answerRow .miss{color:#ff929a}',
+ '.compactResult details{margin:9px 0 0;padding:0;border:0;background:none;color:#b6c3d4;font-size:12px;line-height:1.5}.compactResult details summary{cursor:pointer;color:#a8b9cd;font-size:12px;padding:2px 0;width:fit-content}.compactResult details summary:hover{color:white}.compactResult details div{margin-top:5px}',
+
  '#bonusTasks{display:block!important;grid-template-columns:none!important;min-width:0}#bonusTasks>*{min-width:0}.bonusIntro{margin-bottom:12px}.bonusIntro h2{margin-bottom:5px}.bonusIntro p{margin:0}',
  '.packHeading{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:10px 2px 12px}.packHeading h3{margin:0;font-size:19px}.packHeading .tiny{white-space:nowrap}',
  '.packGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px;width:100%}',
@@ -202,7 +207,32 @@ function makeTask(t,picks){
  const card=document.createElement('div');
  card.className='card bonus '+(t.status==='settled'?'settled':(!t.is_open?'locked':''));
  card.dataset.taskId=String(t.id);
- const state=t.status==='settled'?'AVGJORT':t.is_open?'ÅPEN':past?'FRIST UTE':'IKKE ÅPEN';
+ if(t.status==='settled'){
+  card.classList.add('compactResult');
+  const head=addText(card,'div','answerHead','');
+  addText(head,'h3','',t.title);
+  const score=p?p.points:0;
+  addText(head,'span','resultLine',(score??'–')+' / '+maxBonus(t)+' p');
+  const row=addText(card,'div','answerRow','');
+  const actual=t.actual_value?.value??t.actual_value??'';
+  const pick=p?.value?.value??p?.value??'';
+  const norm=v=>String(v).trim().toLocaleLowerCase('nb-NO');
+  if(p)addText(addText(row,'span','','Ditt tips '),'b','',bonusValue(t,p));
+  else addText(row,'span','','Ikke besvart');
+  addText(addText(row,'span','','Fasit '),'b','',actual===''?'–':actual);
+  if(p&&actual!==''){
+   if(norm(pick)===norm(actual))addText(row,'strong','hit','✓ Riktig');
+   else if(Number(score)>0)addText(row,'strong','','Nær fasit');
+   else if(Number(score)===0&&score!=null)addText(row,'strong','miss','Ingen poeng');
+  }
+  const info=addText(card,'details','','');
+  addText(info,'summary','','Detaljer');
+  if(t.description)addText(info,'div','',t.description);
+  addText(info,'div','',scoringText(t));
+  if(hasDeadline)addText(info,'div','','Svarfrist: '+fmt(t.deadline));
+  return card;
+ }
+ const state=t.is_open?'ÅPEN':past?'FRIST UTE':'IKKE ÅPEN';
  const top=document.createElement('div');top.className='bonusTop';
  addText(top,'span','bonusState',state);
  if(hasDeadline){
