@@ -3,7 +3,7 @@ import json, copy, os, sys, datetime, re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 HERE=Path(__file__).resolve().parent
-BASE=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else HERE.parent
+BASE=Path(sys.argv[1]).resolve() if len(sys.argv)>1 and not sys.argv[1].startswith('--') else HERE.parent
 OLD=BASE!=HERE.parent
 OUT=HERE.parent/'docs'/'bilder'
 OUT.mkdir(parents=True,exist_ok=True)
@@ -83,7 +83,7 @@ class Case:
         return reply(dict(ok=True,users=[],rankings=[],players=[],goalies=[],available=False))
     def start(self,login=False):
         p=self.page
-        if not login:p.add_init_script("localStorage.ehlToken='test'")
+        if not login:p.add_init_script("if(!sessionStorage.started){localStorage.ehlToken='test';sessionStorage.started='1'}")
         p.goto('https://fixture.invalid/')
         if login:
             p.locator('#users button').first.click()
@@ -92,7 +92,7 @@ class Case:
         p.wait_for_timeout(360)
         return p
     def tab(self,v):
-        self.page.locator('.tab[data-view="'+v+'"]').click()
+        self.page.locator('#adminLink' if v=='admin' and not OLD else '.tab[data-view="'+v+'"]').click()
         self.page.wait_for_timeout(80)
     def shot(self,name):
         self.page.wait_for_timeout(100)

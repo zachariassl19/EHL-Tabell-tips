@@ -31,6 +31,11 @@ jobs:
           python3 tests/browser.py ../before
           python3 tests/browser.py
           if test -f tests/flow.py; then python3 tests/flow.py; fi
+      - name: WebKit
+        if: always()
+        run: |
+          python3 -m playwright install --with-deps webkit > /dev/null
+          python3 tests/flow.py --webkit
       - uses: actions/upload-artifact@v4
         if: always()
         with:
