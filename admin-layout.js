@@ -81,8 +81,52 @@ async function loadSeason(){
 }
 function byHeading(view,text){return [...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('h3')?.textContent.trim()===text)||null}
 function move(node,pane){if(node&&pane&&!pane.contains(node))pane.append(node)}
+function addDraw(pane){
+ if(!pane||pane.querySelector('#drawCard'))return;
+ const card=document.createElement('section');card.id='drawCard';card.className='card';
+ card.innerHTML='<h3>🎲 Trekk manglende svar</h3><p>Åpne og utløpte bonusspørsmål uten fasit. Eksisterende svar beholdes. Trekningen lagres med én gang.</p><label>Deltaker<select id="drawPlayer"><option value="">Henter deltakere…</option></select></label><p role="status" id="drawState"></p><details><summary>Vis spørsmål</summary><ul></ul></details><button type="button" class="primary" disabled>Trekk og lagre</button><button type="button" class="secondary">Oppdater listen</button>';
+ const sel=card.querySelector('select'),msg=card.querySelector('[role=status]'),list=card.querySelector('ul'),details=card.querySelector('details'),[run,reload]=card.querySelectorAll('button');
+ list.style.cssText='padding-left:19px;overflow-wrap:anywhere;line-height:1.6';
+ details.style.margin='12px 0';run.style.marginBottom='8px';
+ const heading=pane.querySelector('.adminPaneTitle');if(heading)heading.after(card);else pane.prepend(card);
+ let rows=[],busy=false;
+ function showRows(items,done){
+  list.replaceChildren();details.hidden=!items.length;details.open=done;
+  details.querySelector('summary').textContent=done?'Vis trukne svar':'Vis spørsmål';
+  for(const r of items){
+   const li=document.createElement('li');
+   li.textContent=r.title+(r.late?' · Frist ute':'')+(done?' → '+r.answer:'');list.append(li);
+  }
+ }
+ async function update(draw=false){
+  if(busy)return;
+  const uid=sel.value,name=sel.selectedOptions[0]?.textContent;
+  if(draw&&(!uid||!rows.length))return;
+  busy=true;sel.disabled=run.disabled=reload.disabled=true;
+  msg.textContent=draw?'Trekker og lagrer…':'Henter spørsmål…';
+  showRows([],false);
+  try{
+   const x=await call(draw?'admin_draw_missing':'admin_draw_preview',{user_id:uid,ids:draw?rows.map(r=>r.id):undefined});
+   sel.replaceChildren(new Option('Velg deltaker',''));
+   for(const m of x.members)sel.add(new Option(m.name,m.id));
+   sel.value=uid;rows=draw?[]:x.rows;
+   showRows(x.rows,draw);
+   const n=x.rows.length,late=x.rows.filter(r=>r.late).length;
+   if(draw){
+    msg.textContent=n?'✓ '+n+' svar lagret for '+name+'. '+late+' etter fristen.':'Ingen nye svar. Eksisterende svar er beholdt.';
+    if(n)renderAdminAnalytics().catch(()=>{});
+   }else{
+    msg.textContent=!uid?'Velg hvem du vil trekke for.':n?(n-late)+' åpne · '+late+' med utløpt frist.':'Ingen ubesvarte spørsmål uten fasit.';
+   }
+   run.textContent=rows.length?'Trekk og lagre '+n+' svar for '+name:'Trekk og lagre';
+  }catch(e){rows=[];msg.textContent=(e.message||'Kunne ikke hente svar.')+' Trykk «Oppdater listen».'}
+  finally{busy=false;sel.disabled=reload.disabled=false;run.disabled=!rows.length}
+ }
+ sel.onchange=()=>update();reload.onclick=()=>update();run.onclick=()=>update(true);update();
+}
 function organize(view,shell){
  const panes={};shell.querySelectorAll('.adminPane').forEach(p=>panes[p.dataset.pane]=p);
+ if(D?.user?.is_admin)addDraw(panes.overview);
  // Hide the old generic Admin intro; the compact hero replaces it.
  const intro=[...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('h2')?.textContent.trim()==='Admin');if(intro)intro.remove();
  const perks=view.querySelector(':scope > .adminPerks');if(perks){const ey=perks.querySelector(':scope > .ey');if(ey)ey.textContent='STATUS';const h=perks.querySelector(':scope > h3');if(h)h.textContent='Dagens oversikt';const p=perks.querySelector(':scope > p');if(p)p.textContent='Deltakelse, siste synk og live-data samlet på ett sted.'}move(perks,panes.overview);

@@ -185,7 +185,33 @@ h2{font-size:24px;letter-spacing:-.025em}h3{letter-spacing:-.015em}.muted,p{colo
  .tableMoveBtns button{width:31px;height:29px}
 }
 </style>
-</head>
+<style>#app select {
+ appearance:none!important;-webkit-appearance:none!important;
+ color:#f5f7fb!important;background:#101a29!important;
+ background-image:linear-gradient(45deg,transparent 50%,#ff9a42 50%),linear-gradient(135deg,#ff9a42 50%,transparent 50%)!important;
+ background-repeat:no-repeat!important;background-size:6px 6px!important;
+ background-position:calc(100% - 21px) center,calc(100% - 15px) center!important;
+ padding-right:34px!important;color-scheme:dark;
+}
+#app select option{color:#f5f7fb;background:#101a29}
+#app select:focus-visible,#drawCard button:focus-visible{outline:2px solid #ffa24d;outline-offset:2px}
+#drawCard{min-width:0;overflow-wrap:anywhere}
+#drawCard summary{padding:10px 0;color:#ffbc80;cursor:pointer;font-weight:700}
+#drawCard #drawState{margin:10px 0 0;color:#dae5f2}
+#drawCard button{white-space:normal;min-height:44px;line-height:1.4;font-size:14px}
+#drawCard button:disabled{opacity:.55}
+#drawCard li{margin-bottom:10px}
+#drawCard p{font-size:14px}
+#drawCard h3{margin-bottom:8px}
+#drawCard #drawPlayer{font-size:16px}
+#app .bonusSaveMsg{min-height:19px;font-size:13px;margin-top:7px;color:#b8c9da}
+#app .bonusSaveMsg.ok{color:#8ee1aa}
+#app .bonusSaveMsg.err{color:#ff9ea4}
+#app .bonusPick:has(button[hidden]){grid-template-columns:minmax(0,1fr);display:grid}
+#app .bonusPick select,#nmExtra select{font-size:16px;width:100%;min-width:0}
+#app .bonusPick button[hidden],#nmExtra button[hidden]{display:none!important}
+@media(max-width:720px){#app:has(#adminView:not(.hidden))>.tabs{position:static!important}}
+</style></head>
 <body><div class="wrap">
 <header class="top"><div><div class="ey">EHL 2026/27</div><h1>Familietips</h1></div><button id="logout" class="ghost hidden">Logg ut</button></header>
 
@@ -249,11 +275,12 @@ h2{font-size:24px;letter-spacing:-.025em}h3{letter-spacing:-.015em}.muted,p{colo
 </section>
 </section>
 </div>
+<script src="./tip-saving.js?v=20261216-draw1"></script>
 <script>
 const API='https://bioqeczhqedlhbvprxci.supabase.co/functions/v1/ehl-family-api';
 const ADMIN_API='https://bioqeczhqedlhbvprxci.supabase.co/functions/v1/ehl-admin-analytics';
 const $=s=>document.querySelector(s);let token=localStorage.ehlToken||'',D=null,order=[],actual=[],selectOrder=[],selectedSlug='',selectedName='';
-async function call(action,p={}){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-session-token':token},body:JSON.stringify({action,...p})});const x=await r.json();if(!r.ok)throw Error(x.error||'Feil');return x}
+async function call(action,p={}){const r=await fetch(API,{method:'POST',keepalive:['save_bonus','save_tips','save_nm_bracket'].includes(action),headers:{'content-type':'application/json','x-session-token':token},body:JSON.stringify({action,...p})});const x=await r.json();if(!r.ok)throw Error(x.error||'Feil');return x}
 function fmt(dt){if(!dt)return'';return new Intl.DateTimeFormat('nb-NO',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Oslo'}).format(new Date(dt))}
 function locked(){return D&&Date.now()>new Date(D.settings.deadline).getTime()}
 async function loadUsers(){try{const x=await call('users');const c=$('#users');c.innerHTML='';(x.users||[]).forEach(u=>{const b=document.createElement('button');b.className='userbtn'+(u.is_admin?' admin':'');b.textContent=u.is_admin?'⚙️ Admin':u.name;b.onclick=()=>chooseUser(u);c.append(b)})}catch(e){$('#users').innerHTML='<div class="err">Kunne ikke hente brukere.</div>'}}
@@ -264,7 +291,7 @@ function toggleChangePin(open){const f=$('#changePinForm');f.classList.toggle('h
 async function changePin(e){e.preventDefault();const slug=selectedSlug,old=$('#oldPin').value,newPin=$('#newPin').value,again=$('#confirmPin').value,msg=$('#changePinMsg'),b=$('#changePinSubmit');if(!slug)return;if(!/^\d{6}$/.test(old)||!/^\d{6}$/.test(newPin)){msg.textContent='PIN må være 6 sifre.';return}if(newPin!==again){msg.textContent='De nye PIN-kodene er ikke like.';return}if(newPin===old){msg.textContent='Velg en annen PIN enn den gamle.';return}b.disabled=true;msg.textContent='';try{const x=await call('change_pin',{slug,old_pin:old,new_pin:newPin});if(selectedSlug===slug){toggleChangePin(false);$('#pin').value='';$('#err').textContent=x.sessions_revoked===false?'PIN er byttet. Kunne ikke logge ut alle gamle økter.':'PIN er byttet ✓ Logg inn med den nye PIN-koden.';$('#pin').focus()}}catch(e){if(selectedSlug===slug)msg.textContent=e.message}finally{b.disabled=false}}
 async function refreshPinRequests(){if(!D?.user?.is_admin)return;const b=$('#refreshPinRequests');if(b.disabled)return;b.disabled=true;try{D=await call('bootstrap');renderPinRequests();$('#resetAdminMsg').textContent='Forespørsler oppdatert.'}catch(e){$('#resetAdminMsg').textContent=e.message}finally{b.disabled=false}}
 function renderPinRequests(){const req=D.resetRequests||[],box=$('#resetRequests');$('#resetCard').classList.remove('hidden');box.replaceChildren();if(!req.length){const n=document.createElement('p');n.className='tiny';n.textContent='Ingen ventende PIN-forespørsler.';box.append(n);return}req.forEach(r=>{const row=document.createElement('div');row.className='resetrow';const left=document.createElement('div'),name=document.createElement('b'),date=document.createElement('div');name.textContent=r.name;date.className='tiny';date.textContent=fmt(r.pin_reset_requested_at);left.append(name,date);const b=document.createElement('button');b.type='button';b.textContent='Nullstill PIN';b.onclick=async()=>{const random=crypto.getRandomValues(new Uint32Array(1))[0];const suggested=String(random%1000000).padStart(6,'0');const p=prompt('Bekreft identiteten til '+r.name+' før du fortsetter. Velg en midlertidig 6-sifret PIN som du gir direkte til brukeren:',suggested);if(p===null)return;if(!/^\d{6}$/.test(p)){alert('PIN må være 6 sifre.');return}b.disabled=true;try{const x=await call('admin_reset_pin',{user_id:r.id,new_pin:p});alert('PIN er nullstilt for '+r.name+'. Midlertidig PIN: '+p+'. Gi den direkte til brukeren. Be brukeren velge Bytt PIN / passord.'+(x.sessions_revoked===false?' Kunne ikke logge ut alle gamle økter.':''));await refreshPinRequests()}catch(e){$('#resetAdminMsg').textContent=e.message}finally{b.disabled=false}};row.append(left,b);box.append(row)})}
-async function load(){D=await call('bootstrap');$('#login').classList.add('hidden');$('#app').classList.remove('hidden');$('#logout').classList.remove('hidden');$('#adminTab').classList.toggle('hidden',!D.user.is_admin);$('#deadline').textContent=fmt(D.settings.deadline);$('#badge').textContent=locked()?'LÅST':'ÅPEN';order=D.tip?.table_tip?.length===D.teams.length?[...D.tip.table_tip]:[...D.teams];selectOrder=Array(D.teams.length).fill('');actual=D.actual?.table_actual?.length===D.teams.length?[...D.actual.table_actual]:[...D.teams];fill();lockSeasonUi();renderRanking();renderBracket();renderLb();renderRules();renderBonus();renderNmState();setLive('schedule');if(D.user.is_admin)renderAdmin();const introSeen=localStorage.getItem('ehlIntroAck:'+D.user.slug)==='1';$('#intro').classList.toggle('hidden',D.user.is_admin||introSeen);if(!D.user.is_admin&&locked()&&(D.bonusTasks||[]).some(t=>t.is_open)){const b=document.querySelector('.tab[data-view="bonus"]');if(b)b.click()}}
+async function load(){D=await call('bootstrap');$('#login').classList.add('hidden');$('#app').classList.remove('hidden');$('#logout').classList.remove('hidden');$('#adminTab').classList.toggle('hidden',!D.user.is_admin);$('#deadline').textContent=fmt(D.settings.deadline);$('#badge').textContent=locked()?'LÅST':'ÅPEN';order=D.tip?.table_tip?.length===D.teams.length?[...D.tip.table_tip]:[...D.teams];selectOrder=Array(D.teams.length).fill('');actual=D.actual?.table_actual?.length===D.teams.length?[...D.actual.table_actual]:[...D.teams];fill();restoreSeason();lockSeasonUi();renderRanking();renderBracket();renderLb();renderRules();renderBonus();renderNmState();setLive('schedule');if(D.user.is_admin)renderAdmin();const introSeen=localStorage.getItem('ehlIntroAck:'+D.user.slug)==='1';$('#intro').classList.toggle('hidden',D.user.is_admin||introSeen);if(!D.user.is_admin&&locked()&&(D.bonusTasks||[]).some(t=>t.is_open)){const b=document.querySelector('.tab[data-view="bonus"]');if(b)b.click()}}
 function teamOptions(el,includeBlank=true){el.innerHTML=includeBlank?'<option value="">Velg klubb</option>':'';D.teams.forEach(t=>el.add(new Option(t,t)))}
 function people(team,newOnly=false,kind='player'){return (D.people||[]).filter(x=>x.kind===kind&&(!team||x.team===team)&&(!newOnly||x.is_new_signing))}
 function playerSelect(teamEl,playerEl,newOnly=false,value=''){teamOptions(teamEl);const existing=(D.people||[]).find(x=>x.kind==='player'&&(x.name+' — '+x.team)===value);if(existing)teamEl.value=existing.team;const refresh=()=>{playerEl.innerHTML='<option value="">Velg spiller</option>';people(teamEl.value,newOnly).forEach(x=>playerEl.add(new Option(x.name,x.name+' — '+x.team)));if(value&&[...playerEl.options].some(o=>o.value===value))playerEl.value=value};teamEl.onchange=()=>{value='';refresh()};refresh()}
@@ -284,11 +311,11 @@ function renderRanking(){
    r.innerHTML='<td class="tablePlace">'+(i+1)+'</td><td class="tableTeam"><b>'+team+'</b></td><td class="tableMove"><div class="tableMoveBtns"><button title="Flytt opp">▲</button><button title="Flytt ned">▼</button></div></td>';
    r.ondragstart=e=>e.dataTransfer.setData('text/plain',i);
    r.ondragover=e=>e.preventDefault();
-   r.ondrop=e=>{e.preventDefault();const from=+e.dataTransfer.getData('text/plain');const [x]=order.splice(from,1);order.splice(i,0,x);renderRanking();renderBracket()};
+   r.ondrop=e=>{e.preventDefault();if(locked())return;const from=+e.dataTransfer.getData('text/plain');const [x]=order.splice(from,1);order.splice(i,0,x);renderRanking();renderBracket();saveTips()};
    const b=r.querySelectorAll('button');
    b[0].disabled=locked()||i===0;b[1].disabled=locked()||i===order.length-1;
-   b[0].onclick=()=>{[order[i-1],order[i]]=[order[i],order[i-1]];renderRanking();renderBracket()};
-   b[1].onclick=()=>{[order[i+1],order[i]]=[order[i],order[i+1]];renderRanking();renderBracket()};
+   b[0].onclick=()=>{[order[i-1],order[i]]=[order[i],order[i-1]];renderRanking();renderBracket();saveTips()};
+   b[1].onclick=()=>{[order[i+1],order[i]]=[order[i],order[i+1]];renderRanking();renderBracket();saveTips()};
    body.append(r);
   });
  }else{
@@ -300,16 +327,50 @@ function renderRanking(){
    r.innerHTML='<td class="tablePlace">'+(i+1)+'</td><td class="tableTeam"></td>';
    const sel=document.createElement('select');
    sel.add(new Option('Velg lag',''));
-   D.teams.forEach(t=>{const o=new Option(t,t);o.selected=selectOrder[i]===t;o.disabled=selectOrder.includes(t)&&selectOrder[i]!==t;sel.add(o)});
+   D.teams.forEach(t=>{const o=new Option(t,t);o.selected=selectOrder[i]===t;sel.add(o)});
    sel.disabled=locked();
-   sel.onchange=()=>{selectOrder[i]=sel.value;if(selectOrder.every(Boolean)&&new Set(selectOrder).size===D.teams.length)order=[...selectOrder];renderRanking();renderBracket()};
+   sel.onchange=()=>{const from=selectOrder.indexOf(sel.value);if(sel.value&&from>=0)selectOrder[from]=selectOrder[i];selectOrder[i]=sel.value;if(selectOrder.every(Boolean)&&new Set(selectOrder).size===D.teams.length)order=[...selectOrder];renderRanking();renderBracket();saveTips()};
    r.querySelector('.tableTeam').append(sel);
    body.append(r);
   }
  }
 }
 function renderBracket(){const top=order.slice(0,8);$('#bracket').innerHTML='<div><h4>Topp 8</h4>'+top.map((x,i)=>'<div class="match">'+(i+1)+'. '+x+'</div>').join('')+'</div><div><h4>Kvartfinaler</h4>'+Array(4).fill('<div class="match">Valg senere</div>').join('')+'</div><div><h4>Videre</h4><div class="match">Semifinaler</div><div class="match">NM-finale</div><div class="match">🏆 '+($('#champ').value||'Din vinner')+'</div></div>'}
-async function saveTips(){try{const table=$('#rankMode').value==='select'?[...selectOrder]:[...order];if(table.length!==D.teams.length||table.some(x=>!x)||new Set(table).size!==D.teams.length)throw Error('Velg ett forskjellig lag på alle plassene');order=[...table];await call('save_tips',{tip:{table_tip:table,coach_pick:$('#coach').value,points_pick:$('#points').value,worst_pick:$('#worst').value,positive_pick:$('#positive').value}});$('#msg').textContent='Lagret ✓';D=await call('bootstrap');renderLb()}catch(e){$('#msg').textContent=e.message}}
+function seasonBase(){const t=D.tip||{};return [t.table_tip,t.coach_pick,t.points_pick,t.worst_pick,t.positive_pick]}
+function restoreSeason(){
+ if(locked()||D.user.is_admin)return;
+ const prior=tipSaving.draft('season',seasonBase());
+ if(!prior)return;
+ if(prior.table_tip.length===D.teams.length&&prior.table_tip.every(x=>!x||D.teams.includes(x))){
+  if(prior.select){$('#rankMode').value='select';selectOrder=prior.table_tip}
+  if(prior.table_tip.every(Boolean))order=[...prior.table_tip];
+  $('#coach').value=prior.coach_pick;$('#positive').value=prior.positive_pick;
+  playerSelect($('#pointsTeam'),$('#points'),false,prior.points_pick);
+  playerSelect($('#worstTeam'),$('#worst'),true,prior.worst_pick);
+  $('#msg').textContent='Utkast i denne fanen. Fullfør valgene for å lagre.';
+ }
+}
+let seasonEdit=0;
+function saveTips(){
+ if(locked()||D.user.is_admin)return;
+ const n=++seasonEdit,select=$('#rankMode').value==='select',table_tip=select?[...selectOrder]:[...order];
+ const tip={table_tip,coach_pick:$('#coach').value,points_pick:$('#points').value,worst_pick:$('#worst').value,positive_pick:$('#positive').value};
+ const message=$('#msg');message.setAttribute('role','status');
+ const kept=tipSaving.draft('season',seasonBase(),{...tip,select});
+ if(table_tip.length!==D.teams.length||table_tip.some(x=>!x)||new Set(table_tip).size!==D.teams.length||!tip.coach_pick||!tip.points_pick||!tip.worst_pick||!tip.positive_pick){
+  message.textContent=(kept?'Utkast i denne fanen. ':'Ikke lagret. ')+'Fullfør tabellen og alle fire tilleggstips for automatisk levering.';return;
+ }
+ order=table_tip;
+ tipSaving.send('season','save_tips',{tip},latest=>{
+  const newer=tipSaving.draft('season',seasonBase());
+  D.tip={...D.tip,...tip};
+  if(n===seasonEdit&&latest)tipSaving.draft('season',null,null);
+  else if(newer)tipSaving.draft('season',seasonBase(),newer);
+ },text=>{if(n===seasonEdit)message.textContent=text});
+}
+document.addEventListener('change',e=>{
+ if(['positive','points','coach','worst','pointsTeam','worstTeam'].includes(e.target.id))saveTips();
+});
 async function saveNm(){try{await call('save_nm',{tip:{champion_pick:$('#champ').value,playoff_points_pick:$('#pp').value,mvp_pick:$('#mvp').value}});$('#nmMsg').textContent='NM-tips lagret ✓'}catch(e){$('#nmMsg').textContent=e.message}}
 function renderNmState(){const open=D.nmOpen,deadline=D.settings.nm_deadline,active=open&&!!deadline&&Date.now()<=new Date(deadline).getTime()&&!D.user.is_admin;$('#nmLocked').classList.toggle('hidden',open);$('#nmOpen').classList.toggle('hidden',!open);$('#nmOpenText').textContent=!deadline?'Svarfristen settes av admin når kampoppsettet er klart.':D.settings.nm_unlock_at?'Planlagt åpning: '+fmt(D.settings.nm_unlock_at):'NM åpnes senere.';for(const id of ['champ','ppTeam','pp','mvpTeam','mvp']){const x=$('#'+id);if(x)x.disabled=!active}$('#saveNm').disabled=!active;$('#saveNm').textContent=active?'Lagre NM-tips':'NM-tips låst';let notice=$('#nmDeadlineNotice');if(open){if(!notice){notice=document.createElement('p');notice.id='nmDeadlineNotice';notice.className='tiny';$('#nmOpen').prepend(notice)}notice.textContent=deadline?'NM-svarfrist: '+fmt(deadline)+(active?' · Du kan endre tipsene fram til fristen.':' · Fristen er ute eller kontoen er admin.'):'NM-fristen er ikke fastsatt.'}}
 function renderLb(){$('#lb').innerHTML=(D.leaderboard||[]).map((x,i)=>'<div class="lb"><div class="pos">'+(i+1)+'</div><div><b>'+x.name+'</b><div class="sub">'+(x.submitted?'Tips levert':'Ikke levert')+' · Sesong '+x.base+' p · Bonus '+x.bonus+' p</div></div><div class="pts">'+x.points+' p</div></div>').join('')}
@@ -358,5 +419,5 @@ async function renderAdminAnalytics(){const c=$('#adminAnalytics');if(!c)return;
 function renderAdminBonus(){const c=$('#adminBonus');c.innerHTML='';const manual=(D.bonusTasks||[]).filter(t=>!t.source_rule?.package&&t.source_rule?.group!=='nm'&&t.source_rule?.group!=='easter');if(!manual.length){c.innerHTML='<div class="notice">Ingen bonusoppgaver krever manuell fasit akkurat nå.</div>';return}manual.forEach(t=>{const row=document.createElement('div');row.className='resetrow';const left=document.createElement('div');left.innerHTML='<b>'+t.title+'</b><div class="tiny">'+(t.status==='settled'?'Avgjort':'Ikke avgjort')+'</div>';const box=document.createElement('div');box.style.minWidth='210px';const inp=taskInput(t,t.actual_value?.value??'');const b=document.createElement('button');b.className='secondary';b.textContent=t.status==='settled'?'Endre fasit':'Sett fasit';b.onclick=async()=>{if(!inp.value)return;await call('admin_set_bonus_actual',{task_id:t.id,value:inp.value});D=await call('bootstrap');renderAdmin();renderLb();renderBonus()};box.append(inp,b);row.append(left,box);c.append(row)})}
 async function saveNmUnlock(){try{const v=$('#nmUnlock').value,d=$('#nmDeadline').value;if(!v||!d)throw Error('Velg både åpningstid og svarfrist for NM');const a=new Date(v),b=new Date(d);if(!Number.isFinite(a.getTime())||!Number.isFinite(b.getTime())||b<=a)throw Error('Svarfristen må komme etter åpningstidspunktet');await call('admin_set_nm_unlock',{nm_unlock_at:a.toISOString(),nm_deadline:b.toISOString()});$('#nmAdminMsg').textContent='NM-åpning og svarfrist lagret ✓';D=await call('bootstrap');renderNmState()}catch(e){$('#nmAdminMsg').textContent=e.message}}
 function acknowledgeIntro(){localStorage.setItem('ehlIntroAck:'+D.user.slug,'1');$('#intro').classList.add('hidden')}
-$('#ackIntro').onclick=acknowledgeIntro;$('#loginPinForm').onsubmit=async e=>{e.preventDefault();const b=$('#loginBtn');if(b.disabled)return;b.disabled=true;try{await login()}finally{b.disabled=false}};$('#forgot').onclick=forgot;$('#changePinToggle').onclick=()=>toggleChangePin($('#changePinForm').classList.contains('hidden'));$('#changePinCancel').onclick=()=>toggleChangePin(false);$('#changePinForm').onsubmit=changePin;$('#refreshPinRequests').onclick=refreshPinRequests;$('#backUsers').onclick=()=>{toggleChangePin(false);$('#enterPin').classList.add('hidden');$('#chooseUser').classList.remove('hidden');$('#err').textContent='';$('#pin').value=''};$('#logout').onclick=()=>{localStorage.removeItem('ehlToken');location.reload()};$('#rankMode').onchange=()=>{if($('#rankMode').value==='select')selectOrder=Array(D.teams.length).fill('');renderRanking()};$('#save').onclick=saveTips;$('#saveNm').onclick=saveNm;$('#champ').onchange=renderBracket;$('#saveActual').onclick=saveActual;$('#saveNmUnlock').onclick=saveNmUnlock;document.querySelector('.tabs').onclick=e=>{const v=e.target.dataset.view;if(!v)return;document.querySelectorAll('.view').forEach(x=>x.classList.add('hidden'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));$('#'+v+'View').classList.remove('hidden');e.target.classList.add('on');window.scrollTo({top:0,left:0,behavior:'instant'});$('#'+v+'View').scrollTop=0;if(v==='admin')refreshPinRequests()};document.querySelector('.livegrid').onclick=e=>{if(e.target.dataset.live)setLive(e.target.dataset.live)};if(token)load().catch(()=>{localStorage.removeItem('ehlToken');token='';loadUsers()});else loadUsers();
+$('#ackIntro').onclick=acknowledgeIntro;$('#loginPinForm').onsubmit=async e=>{e.preventDefault();const b=$('#loginBtn');if(b.disabled)return;b.disabled=true;try{await login()}finally{b.disabled=false}};$('#forgot').onclick=forgot;$('#changePinToggle').onclick=()=>toggleChangePin($('#changePinForm').classList.contains('hidden'));$('#changePinCancel').onclick=()=>toggleChangePin(false);$('#changePinForm').onsubmit=changePin;$('#refreshPinRequests').onclick=refreshPinRequests;$('#backUsers').onclick=()=>{toggleChangePin(false);$('#enterPin').classList.add('hidden');$('#chooseUser').classList.remove('hidden');$('#err').textContent='';$('#pin').value=''};$('#logout').onclick=()=>{localStorage.removeItem('ehlToken');location.reload()};$('#rankMode').onchange=()=>{if($('#rankMode').value==='select')selectOrder=D.tip?.table_tip?.length===D.teams.length?[...order]:Array(D.teams.length).fill('');renderRanking()};$('#save').onclick=saveTips;$('#saveNm').onclick=saveNm;$('#champ').onchange=renderBracket;$('#saveActual').onclick=saveActual;$('#saveNmUnlock').onclick=saveNmUnlock;document.querySelector('.tabs').onclick=e=>{const v=e.target.dataset.view;if(!v)return;document.querySelectorAll('.view').forEach(x=>x.classList.add('hidden'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));$('#'+v+'View').classList.remove('hidden');e.target.classList.add('on');window.scrollTo({top:0,left:0,behavior:'instant'});$('#'+v+'View').scrollTop=0;if(v==='admin')refreshPinRequests()};document.querySelector('.livegrid').onclick=e=>{if(e.target.dataset.live)setLive(e.target.dataset.live)};if(token)load().catch(()=>{localStorage.removeItem('ehlToken');token='';loadUsers()});else loadUsers();
 </script></body></html>

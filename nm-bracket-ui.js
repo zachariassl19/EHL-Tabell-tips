@@ -181,7 +181,7 @@ function drawBracket(){
  function column(stage,title){const c=elem('div',undefined,'nmBracketColumn');c.dataset.stage=stage;c.append(elem('h4',title));return c}
  function choice(box,team,placeholder,selected,enabled,onPick){
   if(!team){box.append(elem('div',placeholder,'nmTeamPending'));return}
-  const b=elem('button',undefined,'nmTeamChoice');b.type='button';b.append(teamMark(team),elem('span',team));b.disabled=!enabled;b.setAttribute('aria-pressed',String(selected===team));b.onclick=()=>{onPick(team);cleanDraft();drawBracket()};box.append(b);
+  const b=elem('button',undefined,'nmTeamChoice');b.type='button';b.append(teamMark(team),elem('span',team));b.disabled=!enabled;b.setAttribute('aria-pressed',String(selected===team));b.onclick=()=>{onPick(team);cleanDraft();drawBracket();saveWholeBracket(false)};box.append(b);
  }
  const cQ=column('quarters','① Kvartfinaler · 8 lag');
  pairs.forEach((pair,i)=>{const box=elem('div',undefined,'nmBracketMatch');box.append(elem('small','KVARTFINALE '+(i+1)));pair.forEach(team=>choice(box,team,'',draft.q[i],!readonly,t=>{draft.q[i]=t}));cQ.append(box)});
@@ -204,16 +204,42 @@ async function loadUpdated(){
  renderNmState();renderRules();renderBonus();renderLb();
  if(D.user?.is_admin)renderAdminBonus();
 }
-function saveWholeBracket(){
- const el=document.getElementById('nmMsg'),button=document.getElementById('saveNm');if(!el||!button)return;
- cleanDraft();
- if(draft.q.some(x=>!x)||draft.finalists.some(x=>!x)||!draft.champion){el.textContent='Velg alle fire kvartfinalevinnere, begge finalister og norgesmester.';return}
- const pp=document.getElementById('pp'),mvp=document.getElementById('mvp');
- if(D.user.is_admin){if(!nmTest)return;testDelivered=true;el.textContent='✓ Test levert – ingen poeng eller data registrert.';updateNmProgress();celebrateNm(true);return}if(lockedNm())return;button.disabled=true;el.textContent='Lagrer alle NM-tips…';
- call('save_nm_bracket',{quarter_winners:[...draft.q],finalists:[...draft.finalists],champion:draft.champion,playoff_points_pick:pp?.value||'',mvp_pick:mvp?.value||''})
- .then(async()=>{await loadUpdated();const msg=document.getElementById('nmMsg');if(msg)msg.textContent='✓ Hele NM-bracketen og spillertipsene er lagret!';celebrateNm(false)})
- .catch(err=>{el.textContent=err.message||'Kunne ikke lagre';button.disabled=false});
+let nmEdit=0;
+function nmBase(){return [D.nmBracket?.quarter_pairs,D.nmBracketPick?.quarter_winners,D.nmBracketPick?.finalists,D.tip?.champion_pick,D.tip?.playoff_points_pick,D.tip?.mvp_pick]}
+function restoreNm(){
+ if(lockedNm()||D.user.is_admin)return;
+ const prev=tipSaving.draft('nm',nmBase());
+ if(!prev)return;
+ document.getElementById('pp').value='';document.getElementById('mvp').value='';
+ draft={q:prev.quarter_winners,finalists:prev.finalists,champion:prev.champion};
+ nmPlayerOptions('ppTeam','pp',prev.playoff_points_pick);
+ nmPlayerOptions('mvpTeam','mvp',prev.mvp_pick);
+ document.getElementById('nmMsg').textContent='Utkast i denne fanen. Fullfør alle ni valg.';
 }
+function saveWholeBracket(manual=true){
+ const el=document.getElementById('nmMsg');if(!el||!D)return;
+ cleanDraft();el.setAttribute('role','status');
+ const body={quarter_winners:[...draft.q],finalists:[...draft.finalists],champion:draft.champion,playoff_points_pick:document.getElementById('pp')?.value||'',mvp_pick:document.getElementById('mvp')?.value||''};
+ const complete=[...body.quarter_winners,...body.finalists,body.champion,body.playoff_points_pick,body.mvp_pick].every(Boolean);
+ if(D.user.is_admin){
+  if(!manual||!nmTest)return;
+  if(!complete){el.textContent='Fyll ut alle ni valg for å teste.';return}
+  testDelivered=true;el.textContent='✓ Test levert – ingen poeng eller data registrert.';updateNmProgress();celebrateNm(true);return;
+ }
+ if(lockedNm())return;
+ const n=++nmEdit,kept=tipSaving.draft('nm',nmBase(),body);
+ if(!complete){el.textContent=(kept?'Utkast i denne fanen. ':'Ikke lagret. ')+'Fullfør alle ni valg for automatisk levering.';return}
+ tipSaving.send('nm','save_nm_bracket',body,latest=>{
+  const newer=tipSaving.draft('nm',nmBase()),first=!D.nmBracketPick;
+  D.nmBracketPick={quarter_winners:body.quarter_winners,finalists:body.finalists};
+  Object.assign(D.tip,{champion_pick:body.champion,mvp_pick:body.mvp_pick,playoff_points_pick:body.playoff_points_pick});
+  if(latest&&n===nmEdit){tipSaving.draft('nm',null,null);updateNmProgress();if(first||manual)celebrateNm(false)}
+  else if(newer)tipSaving.draft('nm',nmBase(),newer);
+ },text=>{if(n===nmEdit)el.textContent=text});
+}
+document.addEventListener('change',e=>{
+ if(['ppTeam','pp','mvpTeam','mvp'].includes(e.target.id))saveWholeBracket(false);
+});
 function finalBonus(){
  if(!D)return;
  const root=document.getElementById('nmExtra')||elem('section',undefined,'nmRuleSection');root.id='nmExtra';
@@ -231,16 +257,11 @@ function finalBonus(){
    const sel=selector(task.options||[],saved?.value?.value??saved?.value??'','Velg svar');
    sel.setAttribute('aria-label',task.title);
    const btn=elem('button',saved?'Oppdater tips':'Lagre svar','secondary'),message=elem('p','');
-   btn.onclick=async()=>{
-    if(!sel.value){message.textContent='Velg et svar først.';return}
-    btn.disabled=true;
-    try{await call('save_bonus',{task_id:task.id,value:sel.value});await loadUpdated()}
-    catch(e){message.textContent=e.message;btn.disabled=false}
-   };
+   tipSaving.bonus(task,sel,btn,message);
    card.append(elem('p','Frist: '+fmt(task.deadline)),sel,btn,message);
   }else{
    card.append(elem('p',task.status==='draft'?'🔒 Åpnes når finalen er klar.':task.opens_at&&Date.now()<new Date(task.opens_at).getTime()?'🔒 Åpner '+fmt(task.opens_at):'🔒 Svarfristen er ute.'));
-   if(saved)card.append(elem('p','Ditt svar: '+String(saved.value?.value??saved.value)));
+   if(saved)card.append(elem('p',(saved.value?.random?'Tilfeldig trukket: ':'Ditt svar: ')+String(saved.value?.value??saved.value)));
   }
   grid.append(card);
  });
@@ -277,8 +298,8 @@ function addPlayerExplanations(){
 }
 const previousNm=renderNmState;
 renderNmState=function(){
- previousNm();if(D.user.is_admin&&nmTest){document.getElementById('nmLocked')?.classList.add('hidden');document.getElementById('nmOpen')?.classList.remove('hidden');for(const id of ['ppTeam','pp','mvpTeam','mvp']){const x=document.getElementById(id);if(x)x.disabled=false}}hydrate();drawBracket();refreshNmPlayers();addPlayerExplanations();finalBonus();installHero();maybeWelcome();
- const save=document.getElementById('saveNm');if(save){save.onclick=saveWholeBracket;save.textContent=nmTest?'Test levering av NM-tipset':D.nmBracketPick?'Oppdater hele NM-tipset':'Lagre hele NM-tipset';save.disabled=lockedNm()||!Array.isArray(D.nmBracket?.quarter_pairs)||D.nmBracket.quarter_pairs.length!==4}
+ previousNm();if(D.user.is_admin&&nmTest){document.getElementById('nmLocked')?.classList.add('hidden');document.getElementById('nmOpen')?.classList.remove('hidden');for(const id of ['ppTeam','pp','mvpTeam','mvp']){const x=document.getElementById(id);if(x)x.disabled=false}}hydrate();restoreNm();drawBracket();refreshNmPlayers();addPlayerExplanations();finalBonus();installHero();maybeWelcome();
+ const save=document.getElementById('saveNm');if(save){save.onclick=()=>saveWholeBracket(true);save.textContent=nmTest?'Test levering av NM-tipset':D.nmBracketPick?'Oppdater hele NM-tipset':'Lagre hele NM-tipset';save.disabled=lockedNm()||!Array.isArray(D.nmBracket?.quarter_pairs)||D.nmBracket.quarter_pairs.length!==4}
  const oldNote=document.getElementById('nmTotalLocked');if(oldNote)oldNote.textContent='NM har 100 poeng: bracket 70, poengkonge 10, MVP 10 og finaleutfordringer 10.';
 };
 renderBracket=function(){drawBracket()};

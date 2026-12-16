@@ -217,7 +217,7 @@ function makeTask(t,picks){
   const actual=t.actual_value?.value??t.actual_value??'';
   const pick=p?.value?.value??p?.value??'';
   const norm=v=>String(v).trim().toLocaleLowerCase('nb-NO');
-  if(p)addText(addText(row,'span','','Ditt tips '),'b','',bonusValue(t,p));
+  if(p)addText(addText(row,'span','',p.value?.random?'Trukket ':'Ditt tips '),'b','',bonusValue(t,p));
   else addText(row,'span','','Ikke besvart');
   addText(addText(row,'span','','Fasit '),'b','',actual===''?'–':actual);
   if(p&&actual!==''){
@@ -247,23 +247,14 @@ function makeTask(t,picks){
  if((t.kind==='number'||t.kind==='position_number')&&Array.isArray(t.options)&&t.options.length){const vals=t.options.map(Number).filter(Number.isFinite);if(vals.length)addText(card,'div','tiny','Velg et heltall fra '+Math.min(...vals)+' til '+Math.max(...vals)+'.')}
  const points=addText(card,'div','pointsInfo','Maks '+maxBonus(t)+' p · '+scoringText(t));
  points.setAttribute('aria-label','Poengberegning');
- addText(card,'div','meta',(p?'Ditt valg: '+bonusValue(t,p):'Ikke besvart')+(t.status==='settled'&&p?' · '+p.points+' p':''));
- if(t.is_open){
+ const meta=addText(card,'div','meta',(p?'Ditt valg: '+bonusValue(t,p):'Ikke besvart')+(t.status==='settled'&&p?' · '+p.points+' p':''));
+ if(p?.value?.random&&!t.is_open)meta.textContent+=' · Tilfeldig trukket';
+ if(t.is_open&&!D.user.is_admin){
   const row=document.createElement('div');row.className='bonusPick';
   const inp=taskInput(t,bonusValue(t,p));
   const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=p?'Endre valg':'Lagre valg';
   const msg=document.createElement('div');msg.className='bonusSaveMsg';msg.setAttribute('role','status');
-  button.onclick=async()=>{
-   if(!inp.value){msg.className='bonusSaveMsg err';msg.textContent='Velg et svar først.';return}
-   button.disabled=true;msg.className='bonusSaveMsg';msg.textContent='Lagrer…';
-   try{
-    await call('save_bonus',{task_id:t.id,value:inp.value});
-    D=await call('bootstrap');
-    renderBonus();renderLb();renderRules();
-    const refreshed=[...document.querySelectorAll('#bonusTasks .bonus')].find(x=>x.dataset.taskId===String(t.id));
-    if(refreshed)addText(refreshed,'div','bonusSaveMsg ok','✓ Lagret');
-   }catch(e){button.disabled=false;msg.className='bonusSaveMsg err';msg.textContent=e.message||'Kunne ikke lagre.'}
-  };
+  tipSaving.bonus(t,inp,button,msg,meta);
   row.append(inp,button);card.append(row,msg);
  }
  return card;
@@ -325,7 +316,7 @@ renderBonus=function(){
  if(intro){
   const heading=intro.querySelector('h2'),paragraph=intro.querySelector('p');
   if(heading)heading.textContent='Bonuspakker';
-  if(paragraph)paragraph.textContent='Trykk på en månedspakke for å svare. Sesongbonusene finner du nederst. Alle lagrede svar og poeng beholdes.';
+  if(paragraph)paragraph.textContent='Svarene lagres automatisk når du velger. Se etter «✓ Lagret». Sesongbonusene finner du nederst.';
  }
  const total=featured.reduce((n,pack)=>n+(packages.get(pack.id)||[]).reduce((sum,t)=>sum+maxBonus(t),0),0);
  const header=document.createElement('div');header.className='packHeading';
@@ -354,6 +345,7 @@ renderBonus=function(){
    addText(btn,'span','packTileOpponents','🏒 '+games.length+' kamper · '+opponents+(games.length>2?' + '+(games.length-2)+' til':''));
   }
   addText(btn,'span','packStatus'+(allDone?' done':''),allDone?'Avgjort':!all.length?'Kommer senere':accessible.length?answered+'/'+all.length+' besvart':nextOpen?'Åpner om '+countdownText(nextOpen-now):'Ikke åpnet');
+  if(accessible.length&&!allDone)btn.querySelector('.packStatus').dataset.savedCount=pack.id;
   btn.onclick=()=>{if(!accessible.length&&nextOpen){lockedTap(pack,btn,nextOpen);return}selectedPack=selected?null:pack.id;seasonExpanded=false;renderBonus()};
   grid.append(btn);
  });
@@ -373,7 +365,7 @@ renderBonus=function(){
    if(!all.length)addText(panel,'div','bonusEmpty','Spørsmålene er ikke publisert ennå. De kommer senere i sesongen.');
    else if(!accessible.length)addText(panel,'div','bonusEmpty',nextOpen?'Denne pakken åpner '+fmt(new Date(nextOpen))+'.':'Denne pakken er ikke åpnet ennå.');
    else{
-    addText(panel,'span','tiny',accessible.filter(t=>picks.has(t.id)).length+' av '+all.length+' besvart');
+    addText(panel,'span','tiny',accessible.filter(t=>picks.has(t.id)).length+' av '+all.length+' besvart').dataset.savedCount=pack.id;
     const body=document.createElement('div');body.className='packTaskList';
     accessible.forEach(t=>body.append(makeTask(t,picks)));
     panel.append(body);
@@ -386,7 +378,7 @@ renderBonus=function(){
  const seasonLabel=document.createElement('span');
  addText(seasonLabel,'strong','','🏅 Sesongbonus');
  addText(seasonLabel,'small','',season.length?(season.filter(t=>picks.has(t.id)).length+'/'+season.length+' besvart · '+season.reduce((n,t)=>n+maxBonus(t),0)+' mulige poeng'):'Ingen sesongbonuser ennå');
- seasonHead.append(seasonLabel);
+ seasonLabel.querySelector('small').dataset.savedCount='season';seasonHead.append(seasonLabel);
  addText(seasonHead,'span','',seasonExpanded?'⌃':'⌄');
  seasonHead.onclick=()=>{seasonExpanded=!seasonExpanded;if(seasonExpanded)selectedPack=null;renderBonus()};
  root.append(seasonHead);
