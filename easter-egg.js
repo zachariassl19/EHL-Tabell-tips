@@ -81,7 +81,7 @@ function place(){
  target.append(b);
  
 }
-function toast(msg){document.getElementById('eggToast')?.remove();const t=document.createElement('div');t.id='eggToast';t.style.cssText='position:fixed;bottom:72px;left:50%;transform:translateX(-50%);width:min(320px,85vw);z-index:4900;padding:14px;background:#192330;color:#e9e2d8;border:1px solid #465265;border-radius:12px;box-shadow:0 6px 30px #0008;font-size:13px';t.textContent=msg||'';document.body.append(t);setTimeout(()=>t.remove(),6500)}
+function toast(msg){document.getElementById('eggToast')?.remove();const t=document.createElement('div');t.id='eggToast';t.style.cssText='position:fixed;bottom:72px;left:50%;transform:translateX(-50%);width:min(320px,85vw);z-index:4900;padding:14px;background:#192330;color:#e9e2d8;border:1px solid #465265;border-radius:12px;box-shadow:0 6px 30px #0008;font-size:13px';t.textContent=msg||'';document.querySelector('.view:not(.hidden)')?.prepend(t);setTimeout(()=>t.remove(),6500)}
 function confetti(){
  const m=document.getElementById('easterSolvedModal');if(!m||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const c=document.createElement('canvas');c.setAttribute('aria-hidden','true');c.style.cssText='position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none;z-index:99999';m.append(c);

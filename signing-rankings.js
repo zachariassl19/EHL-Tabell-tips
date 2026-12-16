@@ -3,17 +3,17 @@ const API='https://bioqeczhqedlhbvprxci.supabase.co/functions/v1/ehl-signing-ran
 const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 let cache=null,busy=false,last=0,drawQueued=false;
 async function load(force=false){
- const token=localStorage.getItem('ehlToken')||'';if(!token||busy)return;
+ const token=localStorage.getItem('ehlToken')||'';if(!token||busy||!D?.user?.is_admin||document.getElementById('adminView').classList.contains('hidden'))return;
  if(!force&&Date.now()-last<45000)return;busy=true;last=Date.now();
  try{
-  const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-session-token':token},body:JSON.stringify({refreshGoalies:true})});
+  const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-session-token':token},body:JSON.stringify({refreshGoalies:false})});
   const x=await r.json();if(!r.ok)throw Error(x.error||'Kunne ikke hente signeringsrangering');
   cache=x;queueDraw();
  }catch(e){console.error('signing rankings',e)}finally{busy=false}
 }
 function queueDraw(){if(drawQueued)return;drawQueued=true;requestAnimationFrame(()=>{drawQueued=false;draw()})}
 function draw(){
- if(!cache)return;const box=document.querySelector('#newSigningTable');if(!box)return;
+ if(!cache)return;const box=document.querySelector('#signingReview');if(!box)return;
  const section=box.closest('.adminSectionBody');const hint=section?.querySelector('.adminHint');
  if(hint)hint.innerHTML='<b>Dynamisk forventningsmodell.</b> Alle ny-signeringer vurderes mot det de faktisk er hentet for. Produksjon er bare én del av vurderingen: rolle, faktisk istid/bruk, tilgjengelighet, alder, tidligere nivå og datamengde teller også. Defensive backer straffes lite for 0 poeng når de faktisk spiller mye, mens etablerte toppspillere vurderes strengere. Keepere vurderes på redningsprosent, GAA, spilletid, seire og shutouts. Rangeringen beregnes automatisk på nytt gjennom sesongen. <b>Dette er beslutningsstøtte – ikke automatisk fasit.</b>';
  const q=(document.querySelector('#newSigningSearch')?.value||'').trim().toLowerCase(),team=document.querySelector('#newSigningTeam')?.value||'';
@@ -24,7 +24,7 @@ function draw(){
  document.dispatchEvent(new CustomEvent('signingRankingDrawn'));
 }
 const rootWatch=new MutationObserver(()=>{
- const box=document.querySelector('#newSigningTable');
+ const box=document.querySelector('#signingReview');
  if(box&&!box.dataset.signingHooked){
   box.dataset.signingHooked='1';
   queueDraw();load();

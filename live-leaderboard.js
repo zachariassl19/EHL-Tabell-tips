@@ -1,19 +1,38 @@
 (()=>{
-const API='https://bioqeczhqedlhbvprxci.supabase.co/functions/v1/ehl-live-leaderboard';
-const css=document.createElement('style');css.textContent=`
-.liveLbNote{margin-bottom:12px;padding:10px 12px;border:1px solid #33445f;border-radius:12px;background:#0c1321;color:#cbd5e1;font-size:12px;line-height:1.4}.lbBreak{margin-top:3px;font-size:11px;color:var(--muted)}
-`;document.head.append(css);
-async function drawLiveLeaderboard(){try{
- if(typeof D==='undefined'||!D?.user)return;
- const el=document.querySelector('#lb');if(!el)return;
- const token=localStorage.getItem('ehlToken')||'';
- const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-session-token':token},body:'{}'}),x=await r.json();if(!r.ok)throw Error(x.error||'Kunne ikke hente leaderboard');
- const rows=x.leaderboard||[];
- el.innerHTML='<div class="liveLbNote"><b>Live leaderboard · Maks 360 poeng</b><br>Tabelltips oppdateres mot EHL-tabellen. Sesongbonus, månedspakker og NM gir poeng når fasiten er klar.</div>'+rows.map((u,i)=>'<div class="lb"><div class="pos">'+(i+1)+'</div><div><b>'+u.name+'</b><div class="lbBreak">Tabell '+u.table+' p · Sesongtips '+(u.seasonOnly??0)+' p · Sesongbonus '+(u.seasonBonus??0)+' p · Måneder '+(u.monthly??0)+' p · Easter egg '+(u.easter??0)+' p · <b>NM '+(u.nm??0)+' p</b></div></div><div class="pts">'+u.points+' p</div></div>').join('');
- window.__liveLeaderboard=x;
- }catch(e){console.error('live leaderboard',e)}
-}
-const oldRender=window.renderLb;if(typeof oldRender==='function'){window.renderLb=function(){oldRender.apply(this,arguments);setTimeout(drawLiveLeaderboard,0)}}
-setInterval(()=>{try{if(typeof D!=='undefined'&&D?.user)drawLiveLeaderboard()}catch{}},60000);
-setTimeout(drawLiveLeaderboard,1400);
+ const parts={table:'Tabell',seasonOnly:'Sesongvalg',seasonBonus:'Sesongbonus',monthly:'Måneder',nm:'NM',easter:'Egg'};
+ const root=document.getElementById('lb');
+ const make=(e,txt,c='')=>{const x=document.createElement(e);x.textContent=txt;x.className=c;return x};
+ window.scoreFailed=()=>{
+  if(!root.querySelector('.err'))root.prepend(make('p','Kunne ikke hente stillingen. Siste komplette liste beholdes.','err'))
+ };
+ window.showScores=data=>{
+  const rows=data.leaderboard;
+  if(!Array.isArray(rows)||rows.some(r=>!r.name||Object.keys(parts).some(k=>!Number.isInteger(r[k]))||r.points!==Object.keys(parts).reduce((n,k)=>n+r[k],0))){
+   scoreFailed();return
+  }
+  const open=new Set([...root.querySelectorAll('details[open]')].map(e=>e.dataset.player));
+  const active=document.activeElement?.closest('#lb details')?.dataset.player;
+  const dt=fmt(data.serverNow||new Date());
+  root.replaceChildren(make('p',(data.tableFinal?'Endelig tabell':'Foreløpig tabell')+' · Hentet '+dt,'scoreTime'));
+  const head=make('div','','scoreRow headers');head.append(make('span','#'),make('span','Deltaker'));
+  for(const title of Object.values(parts))head.append(make('span',title));
+  head.append(make('span','Sum'));root.append(head);
+  rows.forEach((u,i)=>{
+   const me=u.name===D.user.name;
+   const line=make('div','','scoreRow'+(me?' self':''));
+   line.append(make('span',String(i+1)),make('strong',u.name+(me?' · Deg':'')));
+   const details=make('details','');details.dataset.player=u.name;details.open=open.has(u.name);
+   details.append(make('summary','Vis poeng'));
+   for(const [k,title] of Object.entries(parts)){
+    line.append(make('span',u[k],'scorePart'));
+    details.append(make('span',title+' · '+u[k]+' p'))
+   }
+   const total=make('b',u.points+' p','sum');
+   line.append(total,details);root.append(line);
+   if(active===u.name)details.querySelector('summary').focus({preventScroll:true})
+  });
+  if(!rows.length)root.append(make('p','Ingen deltakere denne sesongen.'));
+  else root.append(make('p','Maks 360 poeng. Tabellpoeng følger den sist bekreftede EHL-tabellen. Resten teller når fasiten er klar.','scoreTime'));
+  window.__liveLeaderboard=data;
+ };
 })();

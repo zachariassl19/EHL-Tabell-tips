@@ -24,7 +24,7 @@ self.addEventListener('notificationclick',event=>{
     for(const client of list){
       if(client.url.startsWith(self.registration.scope)){
         await client.focus();
-        if('navigate' in client) await client.navigate(target);
+        client.postMessage({taskHash:new URL(target).hash});
         return;
       }
     }

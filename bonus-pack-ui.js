@@ -3,7 +3,20 @@
 if(typeof renderBonus!=='function')return;
 let selectedPack=null;
 let seasonExpanded=false;
-let releaseTimer=null;
+window.bonusPacks={
+ get:()=>({id:selectedPack,season:seasonExpanded}),label:nameOf,
+ set:({id,season})=>{
+  const changed=id!==selectedPack||season!==seasonExpanded;
+  selectedPack=id;seasonExpanded=season;
+  if(changed)renderBonus()
+ }
+};
+function choose(id,season=false){
+ const state={id,season};
+ sessionStorage.setItem('ehl-view/'+D.settings.season+'/'+D.user.slug,JSON.stringify(state));
+ ehlNav.go('bonus',state);
+}
+
 const featured=[
  {id:'2026-11',title:'November',emoji:'🍂'},
  {id:'2026-12',title:'Desember',emoji:'🎄'},
@@ -125,34 +138,12 @@ function packPoints(games,entries){
  for(const g of games){
   const result=fixtureResult(g);
   if(!result)continue;
-  const entry=entries?.[g.date],extra=decisionText(g,entry);
+  const entry=entries?.[g.id],extra=decisionText(g,entry);
   if(Math.abs(Number(g.goals)-Number(g.against))===1&&!extra&&
     !(entry?.decision==='REG'&&entry.score===Number(g.goals)+'-'+Number(g.against)))pending=true;
   points+=extra?(result.win?2:1):(result.win?3:0);
  }
- return points+'/'+(games.length*3)+' poeng'+(pending?' (foreløpig)':'');
-}
-function watchFixtures(wrap,pkg){
- clearTimeout(fixtureTimer);
- async function refresh(){
-  if(!wrap.isConnected)return;
-  if(!document.hidden&&wrap.getClientRects().length){
-   try{
-    const fresh=await call('bootstrap');
-    if(!wrap.isConnected)return;
-    if(Array.isArray(fresh?.monthlyFixtures)&&fresh.monthlyFixtures.some(g=>g.date?.slice(0,7)===pkg)){
-     D.monthlyFixtures=fresh.monthlyFixtures;
-     decisions=null;
-     const fragment=document.createDocumentFragment();
-     renderFixtures(fragment,pkg);
-     wrap.replaceWith(fragment);
-     return;
-    }
-   }catch(e){console.warn('Kunne ikke oppdatere kampene',e)}
-  }
-  if(wrap.isConnected)fixtureTimer=setTimeout(refresh,300000);
- }
- fixtureTimer=setTimeout(refresh,300000);
+ return pending?'Avventer avgjørelse':points+' av '+games.length*3+' mulige seriepoeng';
 }
 function renderFixtures(parent,pkg){
  const games=fixturesFor(pkg),wrap=document.createElement('section');
@@ -160,7 +151,7 @@ function renderFixtures(parent,pkg){
  const title=document.createElement('div');title.className='packGamesTitle';
  addText(title,'h4','','🏒 Storhamars kamper');
  const totals=addText(title,'div','packGameTotals','');
- addText(totals,'span','packMeta',games.length+(games.length===1?' kamp':' kamper'));
+ addText(totals,'span','packMeta',games.filter(fixtureResult).length+' av '+games.length+' spilt');
  if(games.length){
   const badge=addText(totals,'span','packPoints','…/'+games.length*3+' poeng');
   badge.title='Storhamars poeng av alle mulige i måneden. Foreløpig ved ubekreftet avgjørelsesmåte.';
@@ -190,20 +181,20 @@ function renderFixtures(parent,pkg){
    const outcome=addText(location,'span','packGameResult '+(result.win?'win':'loss'),label);
    if(Math.abs(Number(g.goals)-Number(g.against))===1)
     loadDecisions().then(entries=>{
-     const suffix=decisionText(g,entries?.[g.date]);
+     const suffix=decisionText(g,entries?.[g.id]);
      if(!result.win&&suffix)outcome.className='packGameResult onePoint';
-     outcome.textContent=label+suffix;
+     outcome.textContent=label+(suffix||((entries?.[g.id]?.decision==='REG'&&entries[g.id].score===g.goals+'-'+g.against)?'':' · Avventer'));
     });
   }
   row.append(when,opponent);list.append(row);
  });
- wrap.append(list);parent.append(wrap);watchFixtures(wrap,pkg);
+ wrap.append(list);parent.append(wrap);
 }
 function isHiddenBeforeOpen(t,now){
- return !D.user.is_admin && t.status!=='settled' && (t.status==='draft'||(!!t.opens_at&&new Date(t.opens_at).getTime()>now));
+ return !D.user.is_admin && ['draft','future'].includes(EHL.status(t,now,D.user.id));
 }
 function makeTask(t,picks){
- const p=picks.get(t.id),now=Date.now(),hasDeadline=!!t.deadline,past=hasDeadline&&now>new Date(t.deadline).getTime();
+ const p=picks.get(t.id),now=serverTime(),hasDeadline=!!t.deadline,past=hasDeadline&&now>new Date(t.deadline).getTime();
  const card=document.createElement('div');
  card.className='card bonus '+(t.status==='settled'?'settled':(!t.is_open?'locked':''));
  card.dataset.taskId=String(t.id);
@@ -214,14 +205,14 @@ function makeTask(t,picks){
   const score=p?p.points:0;
   addText(head,'span','resultLine',(score??'–')+' / '+maxBonus(t)+' p');
   const row=addText(card,'div','answerRow','');
-  const actual=t.actual_value?.value??t.actual_value??'';
+  const actual=EHL.shownAnswer(t.actual_value);
   const pick=p?.value?.value??p?.value??'';
   const norm=v=>String(v).trim().toLocaleLowerCase('nb-NO');
   if(p)addText(addText(row,'span','',p.value?.random?'Trukket ':'Ditt tips '),'b','',bonusValue(t,p));
   else addText(row,'span','','Ikke besvart');
   addText(addText(row,'span','','Fasit '),'b','',actual===''?'–':actual);
   if(p&&actual!==''){
-   if(norm(pick)===norm(actual))addText(row,'strong','hit','✓ Riktig');
+   if(Number(score)===maxBonus(t)&&maxBonus(t)>0)addText(row,'strong','hit','✓ Riktig');
    else if(Number(score)>0)addText(row,'strong','','Nær fasit');
    else if(Number(score)===0&&score!=null)addText(row,'strong','miss','Ingen poeng');
   }
@@ -232,13 +223,26 @@ function makeTask(t,picks){
   if(hasDeadline)addText(info,'div','','Svarfrist: '+fmt(t.deadline));
   return card;
  }
- const state=t.is_open?'ÅPEN':past?'FRIST UTE':'IKKE ÅPEN';
+ if(!t.is_open){
+  card.classList.add('compactResult');
+  addText(card,'h3','',t.title);
+  const line=addText(card,'div','answerRow','');
+  addText(line,'span','',p?(p.value?.random?'Trukket '+(p.value.late?'etter frist ':''):'Ditt tips ')+bonusValue(t,p):'Ikke besvart');
+  addText(line,'strong','',t.scheduleBlocked?'Avventer kampstart':past||t.status==='locked'?'Avventer fasit':'Ikke åpnet');
+  const info=addText(card,'details','','');
+  addText(info,'summary','','Detaljer');
+  if(hasDeadline)addText(info,'div','','Svarfrist '+fmt(t.deadline));
+  if(t.description)addText(info,'div','',t.description);
+  addText(info,'div','',scoringText(t));
+  return card
+ }
+ const state='ÅPEN';
  const top=document.createElement('div');top.className='bonusTop';
  addText(top,'span','bonusState',state);
  if(hasDeadline){
   const wrap=document.createElement('div');wrap.className='bonusDeadlineWrap';
   addText(wrap,'span','deadlineBox '+(past?'deadlinePast':'deadlineOpen'),'⏰ Frist: '+fmt(t.deadline));
-  if(past)addText(wrap,'span','tiny','Fristen er passert');
+  
   top.append(wrap);
  }
  card.append(top);
@@ -295,15 +299,15 @@ function lockedTap(pack,tile,nextOpen){
  const count=Number(localStorage.getItem(key)||0)+1;localStorage.setItem(key,String(count));
  tile.classList.remove('tease');void tile.offsetWidth;tile.classList.add('tease');
  const status=tile.querySelector('.packStatus');
- if(status&&count<5){status.textContent=count===1?'Ikke ennå 👀':count===2?'Fortsatt låst 😏':count===3?'Du er veldig nysgjerrig nå…':'Én gang til så får du beskjed 😅';tile.dataset.teaseUntil=String(Date.now()+3200)}
+ if(status&&count<5){status.textContent=count===1?'Ikke ennå 👀':count===2?'Fortsatt låst 😏':count===3?'Du er veldig nysgjerrig nå…':'Én gang til så får du beskjed 😅';tile.dataset.teaseUntil=String(serverTime()+3200)}
  if(count>=5)showLockedPackWarning(pack,count,nextOpen,tile);
 }
 renderBonus=function(){
  const root=document.querySelector('#bonusTasks');
  if(!root||typeof D==='undefined'||!D)return;
  root.replaceChildren();
- if(releaseTimer){clearInterval(releaseTimer);releaseTimer=null}
- const now=Date.now(),tasks=D.bonusTasks||[],picks=new Map((D.bonusPicks||[]).map(p=>[p.task_id,p]));
+
+ const now=serverTime(),tasks=D.bonusTasks||[],picks=new Map((D.bonusPicks||[]).map(p=>[p.task_id,p]));
  const packages=new Map(),season=[];
  tasks.forEach(t=>{
   if(t.source_rule?.group==="nm"||t.source_rule?.group==="easter")return; // NM and secret easter egg do not belong in season bonus
@@ -315,19 +319,20 @@ renderBonus=function(){
  const intro=document.querySelector('#bonusView>.card:first-child');
  if(intro){
   const heading=intro.querySelector('h2'),paragraph=intro.querySelector('p');
-  if(heading)heading.textContent='Bonuspakker';
-  if(paragraph)paragraph.textContent='Svarene lagres automatisk når du velger. Se etter «✓ Lagret». Sesongbonusene finner du nederst.';
+  if(heading)heading.textContent='Bonus';
+  if(paragraph)paragraph.remove();
  }
- const total=featured.reduce((n,pack)=>n+(packages.get(pack.id)||[]).reduce((sum,t)=>sum+maxBonus(t),0),0);
- const header=document.createElement('div');header.className='packHeading';
- addText(header,'h3','','🗓️ Månedspakker');
- addText(header,'span','tiny',total?'Maks '+total+' poeng i publiserte pakker':'Nye bonusspørsmål kommer');
- root.append(header);
+ const switcher=document.createElement('div');switcher.className='bonusSwitch';
+ for(const [label,on] of [['Månedspakker',false],['Sesongbonus',true]]){
+  const b=addText(switcher,'button','',label);b.type='button';b.setAttribute('aria-pressed',String(on===seasonExpanded));
+  b.onclick=()=>choose(selectedPack,on);
+ }
+ root.append(switcher);
  const grid=document.createElement('div');grid.className='packGrid';
  const packs=featured.concat([...packages.keys()].filter(id=>!featured.some(p=>p.id===id)).sort().map(id=>({id,title:nameOf(id),emoji:'📦'})));
  packs.forEach(pack=>{
   const all=packages.get(pack.id)||[];
-  const answered=all.filter(t=>picks.has(t.id)).length;
+  const answered=all.filter(t=>EHL.answered(picks.get(t.id))).length;
   const accessible=all.filter(t=>!isHiddenBeforeOpen(t,now));
   const nextOpen=all.filter(t=>isHiddenBeforeOpen(t,now)).map(t=>t.opens_at?new Date(t.opens_at).getTime():NaN).filter(Number.isFinite).sort((a,b)=>a-b)[0];
   const allDone=all.length&&all.every(t=>t.status==='settled');
@@ -344,22 +349,21 @@ renderBonus=function(){
    const opponents=games.slice(0,2).map(g=>g.opponent).join(', ');
    addText(btn,'span','packTileOpponents','🏒 '+games.length+' kamper · '+opponents+(games.length>2?' + '+(games.length-2)+' til':''));
   }
-  addText(btn,'span','packStatus'+(allDone?' done':''),allDone?'Avgjort':!all.length?'Kommer senere':accessible.length?answered+'/'+all.length+' besvart':nextOpen?'Åpner om '+countdownText(nextOpen-now):'Ikke åpnet');
+  addText(btn,'span','packStatus'+(allDone?' done':''),allDone?'Avgjort':!all.length?'Kommer senere':accessible.length?answered+'/'+all.length+' besvart':nextOpen?'Åpner '+fmt(nextOpen):'Ikke åpnet');
   if(accessible.length&&!allDone)btn.querySelector('.packStatus').dataset.savedCount=pack.id;
-  btn.onclick=()=>{if(!accessible.length&&nextOpen){lockedTap(pack,btn,nextOpen);return}selectedPack=selected?null:pack.id;seasonExpanded=false;renderBonus()};
+  btn.onclick=()=>{if(!accessible.length&&nextOpen){lockedTap(pack,btn,nextOpen);return}choose(selected?null:pack.id)};
   grid.append(btn);
  });
- root.append(grid);
- if(grid.querySelector('[data-opens-at]'))releaseTimer=setInterval(async()=>{let expired=false;grid.querySelectorAll('[data-opens-at]').forEach(tile=>{const ms=Number(tile.dataset.opensAt)-Date.now(),status=tile.querySelector('.packStatus');if(ms<=0)expired=true;else if(status){const hold=Number(tile.dataset.teaseUntil||0);if(Date.now()>=hold){status.textContent='Åpner om '+countdownText(ms);if(hold)delete tile.dataset.teaseUntil}}});if(expired){clearInterval(releaseTimer);releaseTimer=null;try{D=await call('bootstrap');renderBonus()}catch(e){console.warn('Kunne ikke oppdatere månedspakkene',e)}}},1000);
- if(selectedPack){
+ if(!seasonExpanded)root.append(grid);
+ if(selectedPack&&!seasonExpanded){
   const pack=packs.find(p=>p.id===selectedPack),all=packages.get(selectedPack)||[];
   if(pack){
    const panel=document.createElement('section');panel.className='packExpanded';
    const panelHead=document.createElement('div');panelHead.className='packExpandedHead';
    addText(panelHead,'h3','',pack.emoji+' '+pack.title);
-   const close=document.createElement('button');close.type='button';close.className='packClose';close.textContent='✕ Lukk';close.setAttribute('aria-label','Lukk '+pack.title+'-pakken');close.onclick=()=>{selectedPack=null;renderBonus()};
+   const close=document.createElement('button');close.type='button';close.className='packClose';close.textContent='✕ Lukk';close.setAttribute('aria-label','Lukk '+pack.title+'-pakken');close.onclick=()=>{choose(null)};
    panelHead.append(close);panel.append(panelHead);
-   renderFixtures(panel,pack.id);
+
    const accessible=all.filter(t=>!isHiddenBeforeOpen(t,now));
    const nextOpen=all.filter(t=>isHiddenBeforeOpen(t,now)).map(t=>new Date(t.opens_at).getTime()).sort((a,b)=>a-b)[0];
    if(!all.length)addText(panel,'div','bonusEmpty','Spørsmålene er ikke publisert ennå. De kommer senere i sesongen.');
@@ -367,28 +371,23 @@ renderBonus=function(){
    else{
     addText(panel,'span','tiny',accessible.filter(t=>picks.has(t.id)).length+' av '+all.length+' besvart').dataset.savedCount=pack.id;
     const body=document.createElement('div');body.className='packTaskList';
-    accessible.forEach(t=>body.append(makeTask(t,picks)));
+    const done=accessible.filter(t=>t.status==='settled');
+    addText(panel,'span','tiny',' · '+done.length+' av '+all.length+' avgjort · '+done.reduce((a,t)=>a+Number(picks.get(t.id)?.points||0),0)+' av '+all.reduce((a,t)=>a+maxBonus(t),0)+' tippepoeng');
+    const priority=t=>t.is_open?(picks.has(t.id)?1:0):t.status==='settled'?3:2;
+    accessible.sort((a,b)=>priority(a)-priority(b)).forEach(t=>body.append(makeTask(t,picks)));
     panel.append(body);
     if(accessible.length<all.length)addText(panel,'div','bonusEmpty','Flere spørsmål åpner senere i pakken.');
    }
-   root.insertBefore(panel,grid);
+   renderFixtures(panel,pack.id);root.append(panel);
   }
  }
- const seasonHead=document.createElement('button');seasonHead.type='button';seasonHead.className='bonusSeasonToggle';seasonHead.setAttribute('aria-expanded',String(seasonExpanded));
- const seasonLabel=document.createElement('span');
- addText(seasonLabel,'strong','','🏅 Sesongbonus');
- addText(seasonLabel,'small','',season.length?(season.filter(t=>picks.has(t.id)).length+'/'+season.length+' besvart · '+season.reduce((n,t)=>n+maxBonus(t),0)+' mulige poeng'):'Ingen sesongbonuser ennå');
- seasonLabel.querySelector('small').dataset.savedCount='season';seasonHead.append(seasonLabel);
- addText(seasonHead,'span','',seasonExpanded?'⌃':'⌄');
- seasonHead.onclick=()=>{seasonExpanded=!seasonExpanded;if(seasonExpanded)selectedPack=null;renderBonus()};
- root.append(seasonHead);
  if(seasonExpanded){
   const body=document.createElement('div');body.className='bonusSeasonList';
   const accessible=season.filter(t=>!isHiddenBeforeOpen(t,now));
-  const activeTasks=accessible.filter(t=>t.status!=='settled'&&(!t.deadline||new Date(t.deadline).getTime()>=now));
-  const history=accessible.filter(t=>t.status==='settled'||(t.deadline&&new Date(t.deadline).getTime()<now));
+  const activeTasks=accessible.filter(t=>t.is_open).sort((a,b)=>Number(picks.has(a.id))-Number(picks.has(b.id)));
+  const history=accessible.filter(t=>!t.is_open);
   if(activeTasks.length){
-    const h=document.createElement('div');h.style.gridColumn='1/-1';addText(h,'h4','','🎯 Aktive sesongbonuser');body.append(h);
+    const h=document.createElement('div');h.style.gridColumn='1/-1';addText(h,'h4','','Sesongbonus');addText(h,'span','tiny',season.filter(t=>picks.has(t.id)).length+' av '+season.length+' besvart').dataset.savedCount='season';body.append(h);
     activeTasks.forEach(t=>body.append(makeTask(t,picks)));
   }
   if(history.length){

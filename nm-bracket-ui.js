@@ -57,7 +57,7 @@ const elem=(tag,text,klass)=>{const x=document.createElement(tag);if(text!==unde
 const cap=(parent,heading,content)=>{parent.append(elem('h3',heading));parent.append(elem('p',content,'nmHelp'))};
 const selector=(values,selected='',placeholder='Velg lag')=>{const s=elem('select');s.append(new Option(placeholder,''));values.forEach(x=>s.append(new Option(String(x),String(x))));s.value=String(selected||'');return s};
 const field=(parent,label,control)=>{const w=elem('label',label);w.append(control);parent.append(w);return control};
-const dateLocal=iso=>{if(!iso)return'';const d=new Date(iso);if(!Number.isFinite(d.getTime()))return'';return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
+const dateLocal=EHL.localTime;
 const dateField=(parent,label,iso)=>{const inp=elem('input');inp.type='datetime-local';inp.value=dateLocal(iso);field(parent,label,inp);return inp};
 const distinct=a=>new Set(a.filter(Boolean)).size===a.filter(Boolean).length;
 let draft={q:['','','',''],finalists:['',''],champion:''},lastData=null;
@@ -109,7 +109,7 @@ const polish=elem('style');polish.textContent=`
 `;document.head.append(polish);
 const marks={'Storhamar':['SIL','#173f92'],'Narvik Hockey':['NH','#a32932'],'Ringerike':['RHK','#92521d'],'Frisk Asker':['FA','#b65b20'],'Stavanger Oilers':['SO','#252525'],'Lillehammer':['LIK','#ab2833'],'Vålerenga':['VIF','#17499b'],'Stjernen Hockey':['SH','#b02535'],'Nidaros Hockey':['NH','#67452a']};
 function teamMark(team){const m=marks[team]||[team.slice(0,3).toUpperCase(),'#33445d'];const x=elem('span',m[0],'nmTeamMark');x.style.setProperty('--teamcolor',m[1]);x.setAttribute('aria-hidden','true');return x}
-function updateNmProgress(){const hero=document.querySelector('#nmView .nmHero');if(!hero||!D?.user)return;const count=[...draft.q,...draft.finalists,draft.champion,document.getElementById('pp')?.value,document.getElementById('mvp')?.value].filter(Boolean).length;const p=hero.querySelector('progress');if(p)p.value=count;const label=hero.querySelector('.nmProgressLabel');if(label)label.textContent=count+' av 9 valg utfylt';const status=hero.querySelector('.nmHeroStatus');if(status)status.textContent=D.user.is_admin?(nmTest?(testDelivered?'TEST LEVERT · 0 POENG':'TESTMODUS · 0 POENG'):'ADMIN · FORHÅNDSVISNING'):!D.nmOpen?'ÅPNER SENERE':!D.settings?.nm_deadline?'FRIST IKKE FASTSATT':Date.now()>new Date(D.settings.nm_deadline).getTime()?'LÅST':D.nmBracketPick?'TIPS LEVERT':'ÅPENT FOR TIPS';}
+function updateNmProgress(){const hero=document.querySelector('#nmView .nmHero');if(!hero||!D?.user)return;const count=[...draft.q,...draft.finalists,draft.champion,document.getElementById('pp')?.value,document.getElementById('mvp')?.value].filter(Boolean).length;const p=hero.querySelector('progress');if(p)p.value=count;const label=hero.querySelector('.nmProgressLabel');if(label)label.textContent=count+' av 9 valg utfylt';const status=hero.querySelector('.nmHeroStatus');if(status)status.textContent=D.user.is_admin?(nmTest?(testDelivered?'TEST LEVERT · 0 POENG':'TESTMODUS · 0 POENG'):'ADMIN · FORHÅNDSVISNING'):!D.nmOpen?'ÅPNER SENERE':!D.settings?.nm_deadline?'FRIST IKKE FASTSATT':serverTime()>new Date(D.settings.nm_deadline).getTime()?'LÅST':D.nmBracketPick?'TIPS LEVERT':'ÅPENT FOR TIPS';}
 document.addEventListener('change',e=>{if(e.target.closest('#nmView'))setTimeout(updateNmProgress,0)});
 const eventStyle=elem('style');eventStyle.textContent=`
 #nmView .nmCountdown{font-size:14px;font-weight:800;color:#f2d29b;margin:10px 0}
@@ -125,17 +125,21 @@ const eventStyle=elem('style');eventStyle.textContent=`
 @media(max-width:720px){#nmOpen .nmFlowLines{display:none}#nmOpen .nmBracketColumns{gap:16px}#nmView .nmTestButton{margin-left:0}}
 @media(prefers-reduced-motion:reduce){#nmWelcome2027{animation:none}}
 `;document.head.append(eventStyle);
-function nmCountdown(){const x=document.querySelector('.nmCountdown');if(!x||!D?.user)return;const opening=!D.nmOpen,at=opening?D.settings?.nm_unlock_at:D.settings?.nm_deadline;const ms=new Date(at||'').getTime()-Date.now();if(!Number.isFinite(ms)){x.textContent=opening?'Åpningstid kommer':'Svarfrist kommer';return}if(ms<=0){x.textContent=opening?'Åpningstid nådd · oppdater siden':'Svarfristen er ute';return}const n=Math.ceil(ms/1000);x.textContent=(opening?'NM åpner om ':'Svarfrist om ')+Math.floor(n/86400)+' d · '+Math.floor(n%86400/3600)+' t · '+Math.floor(n%3600/60)+' min · '+n%60+' s'}
-setInterval(nmCountdown,1000);
+function nmCountdown(){
+ const x=document.querySelector('.nmCountdown');if(!x||!D?.user)return;
+ const ready=EHL.nmReady(D.settings,D.nmBracket,D.teams),open=D.nmOpen;
+ x.textContent=ready?(open?'Svarfrist '+fmt(D.settings.nm_deadline):'Åpner '+fmt(D.settings.nm_unlock_at)):'Åpning avventer frist og kvartfinaler';
+ x.closest('.nmHero').classList.toggle('waiting',!open);
+}
 function goldRain(root){if(!root||matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<32;i++){const p=elem('i');p.style.cssText='position:absolute;pointer-events:none;z-index:5;top:0;left:'+Math.random()*100+'%;width:5px;height:9px;background:'+['#d6a64a','#ffe5a6','#fff2d5'][i%3];root.append(p);const a=p.animate([{transform:'translateY(-15px) rotate(0)',opacity:1},{transform:'translateY(360px) rotate(420deg)',opacity:0}],{duration:1000+Math.random()*1500,fill:'forwards'});a.onfinish=()=>p.remove()}}
 function celebrateNm(test){const d=elem('dialog');d.id='nmWelcome2027';d.setAttribute('aria-label','NM-tips levert');d.append(trophyImage());const body=elem('div',undefined,'nmWelcomeBody');body.append(elem('h2',test?'Testtipset er levert!':'Jakten er i gang!'),elem('p',test?'Ingen data eller poeng er registrert.':'NM-tipset ditt er lagret. Lykke til i jakten på Kongepokalen!'));const b=elem('button','Tilbake til NM','primary');b.onclick=()=>d.close();body.append(b);d.append(body);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();goldRain(d)}
 function toggleNmTest(){if(!D?.user?.is_admin)return;nmTest=!nmTest;testDelivered=false;testFinalAnswers.clear();lastData=null;draft={q:['','','',''],finalists:['',''],champion:''};for(const id of ['ppTeam','pp','mvpTeam','mvp']){const x=document.getElementById(id);if(x)x.value=''}renderNmState()}
 function connectFlow(cols){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','nmFlowLines');svg.setAttribute('aria-hidden','true');cols.prepend(svg);const draw=()=>{if(!cols.isConnected||!cols.clientWidth)return;const r=cols.getBoundingClientRect();svg.setAttribute('viewBox','0 0 '+r.width+' '+r.height);svg.replaceChildren();const q=[...cols.querySelectorAll('[data-stage=quarters] .nmBracketMatch')],f=[...cols.querySelectorAll('[data-stage=semis] .nmBracketMatch')],m=cols.querySelector('[data-stage=champion] .nmBracketMatch');if(!m)return;function line(a,b,active){const x=a.getBoundingClientRect(),y=b.getBoundingClientRect(),x1=x.right-r.left,x2=y.left-r.left,y1=x.top+x.height/2-r.top,y2=y.top+y.height/2-r.top,mid=(x1+x2)/2,p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d','M'+x1+' '+y1+' H'+mid+' V'+y2+' H'+x2);p.setAttribute('fill','none');p.setAttribute('stroke',active?'#d9b563':'#5c513c');p.setAttribute('stroke-width',active?'2.5':'1');svg.append(p)}const final=cols.querySelector('[data-stage=final] .nmBracketMatch');if(!final)return;f.forEach((b,i)=>{q.slice(i*2,i*2+2).forEach((a,j)=>line(a,b,!!draft.q[i*2+j]));line(b,final,!!draft.finalists[i])});line(final,m,!!draft.champion)};requestAnimationFrame(draw);if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(()=>{if(!cols.isConnected){ro.disconnect();return}draw()});ro.observe(cols);setTimeout(()=>ro.disconnect(),60000)}}
-function trophyImage(){const img=elem('img',undefined,'nmTrophy');img.src='./nm-kongepokal.webp';img.alt='Kongepokalen';img.onerror=()=>{img.replaceWith(elem('div','🏆','nmTrophyFallback'))};return img}
+function trophyImage(){const e=elem('span','🏆','nmTrophyFallback');e.setAttribute('aria-label','Kongepokalen');return e}
 function welcomeKey(){return 'ehlNmWelcome2027:'+D.user.slug}
 function showWelcome(){if(!D?.user||document.getElementById('nmWelcome2027'))return;const modal=elem('dialog');modal.id='nmWelcome2027';modal.setAttribute('aria-labelledby','nmWelcomeHeading');modal.append(trophyImage());const body=elem('div',undefined,'nmWelcomeBody');body.innerHTML='<div style="color:#dfbd76;font-weight:800;letter-spacing:.12em;font-size:12px">NM-SLUTTSPILLET 2027</div><h2 id="nmWelcomeHeading">Jakten på Kongepokalen</h2><p>Åtte lag. Én kongepokal. 100 poeng på spill.</p><h3>70 poeng · Veien til NM-gull</h3><p>Fire kvartfinalevinnere gir 4 poeng hver. To riktige finalister gir 7 poeng hver. Riktig norgesmester gir 20 poeng. Alle fire kvartfinalevinnere riktig gir 10 bonuspoeng og begge finalister riktig gir ytterligere 10 bonuspoeng.</p><h3>20 poeng · Sluttspillets profiler</h3><p>Tipp poengkonge og MVP. Riktig spiller gir 10 poeng per kategori. Riktig klubb med feil spiller gir 3 poeng.</p><h3>10 poeng · Finaleutfordringer</h3><p>Tipp om minst én kamp går til overtid og hvor mange kamper finalen varer. Hvert riktig svar gir 5 poeng. Disse spørsmålene åpnes separat før finalen.</p><h3>Svarfrist</h3>';[...body.querySelectorAll('h3')].slice(0,3).forEach(h=>{const p=h.nextElementSibling;const parts=h.textContent.split(' · ');const card=elem('div',undefined,'nmPointsCard'),info=elem('div');h.before(card);card.append(elem('b',parts[0].replace(' poeng',' p')),info);h.textContent=parts[1];info.append(h,p)});body.append(elem('p',D.settings?.nm_deadline?fmt(D.settings.nm_deadline)+' · Du kan endre tipsene fram til fristen.':'Svarfristen er ikke fastsatt ennå.'));const b=elem('button','Jeg er klar – jakten starter!','primary');b.type='button';b.onclick=()=>{try{localStorage.setItem(welcomeKey(),'1')}catch{}modal.close();modal.remove()};modal.addEventListener('cancel',e=>e.preventDefault());body.append(b);modal.append(body);document.body.append(modal);modal.showModal();goldRain(modal)}
 function installHero(){if(!D?.user)return;const view=document.getElementById('nmView');if(!view)return;let hero=view.querySelector('.nmHero');if(!hero){hero=elem('section',undefined,'nmHero');hero.innerHTML='<div style="font-size:12px;letter-spacing:.14em;color:#efd19a;font-weight:800">NM-SLUTTSPILLET 2027</div><h2>Jakten på Kongepokalen</h2><p>Storhamar løftet pokalen i 2026. Hvem står igjen som norgesmester i 2027?</p><div class="nmHeroStats"><span><b>70 p</b>Sluttspilltips</span><span><b>20 p</b>Spillerutmerkelser</span><span><b>10 p</b>Finaleutfordringer</span></div>';const btn=elem('button','Regler og poengsystem','secondary');btn.type='button';btn.onclick=showWelcome;hero.insertAdjacentHTML('afterbegin','<span class="nmHeroStatus"></span>');hero.querySelector('h2').insertAdjacentHTML('afterend','<div class="nmHeroTotal">100 POENG PÅ SPILL</div>');hero.append(btn);hero.insertAdjacentHTML('beforeend','<div class="nmProgress"><span class="nmProgressLabel"></span><progress max="9" value="0" aria-label="Utfylte NM-valg"></progress></div>');hero.append(elem('div','','nmCountdown'));view.prepend(hero)}if(!hero.querySelector('#easterNmTrophy')){const trophy=elem('span','🏆');trophy.id='easterNmTrophy';trophy.setAttribute('aria-label','Kongepokalen');trophy.style.cssText='display:inline-block;float:right;font-size:clamp(48px,10vw,88px);line-height:1.1;margin:0 0 12px 14px;user-select:none;touch-action:manipulation';hero.prepend(trophy)}if(D.user.is_admin&&!hero.querySelector('.nmTestButton')){const t=elem('button','Start testmodus','secondary nmTestButton');t.type='button';t.onclick=toggleNmTest;hero.append(t)}const t=hero.querySelector('.nmTestButton');if(t)t.textContent=nmTest?'Avslutt testmodus':'Start testmodus';nmCountdown();const old=document.querySelector('#bracket')?.parentElement;const heading=old?.querySelector(':scope > h2');if(heading?.textContent.trim()==='NM'){heading.remove();const p=old.querySelector(':scope > p');if(p?.textContent.startsWith('Topp 8'))p.remove()}updateNmProgress()}
-function maybeWelcome(){if(!D?.user||D.user.is_admin||!D.nmOpen||!D.settings?.nm_deadline||Date.now()>new Date(D.settings.nm_deadline).getTime()||document.getElementById('nmView')?.classList.contains('hidden'))return;try{if(localStorage.getItem(welcomeKey()))return}catch{}showWelcome()}
+function maybeWelcome(){if(!D?.user||D.user.is_admin||!D.nmOpen||!D.settings?.nm_deadline||serverTime()>new Date(D.settings.nm_deadline).getTime()||document.getElementById('nmView')?.classList.contains('hidden'))return;try{if(localStorage.getItem(welcomeKey()))return}catch{}showWelcome()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-view="nm"]'))setTimeout(()=>{installHero();maybeWelcome()},0)});
 
 function hydrate(){
@@ -145,7 +149,7 @@ function hydrate(){
  draft={q:Array.isArray(p.quarter_winners)&&p.quarter_winners.length===4?[...p.quarter_winners]:['','','',''],finalists:Array.isArray(p.finalists)&&p.finalists.length===2?[...p.finalists]:['',''],champion:D.tip?.champion_pick||''};
 }
 let nmTest=false,testDelivered=false;const testFinalAnswers=new Map();
-function lockedNm(){if(D?.user?.is_admin&&nmTest)return false;return !D?.nmOpen||!D.settings?.nm_deadline||Date.now()>new Date(D.settings.nm_deadline).getTime()||D.user?.is_admin}
+function lockedNm(){if(D?.user?.is_admin&&nmTest)return false;return !D?.nmOpen||!D.settings?.nm_deadline||serverTime()>new Date(D.settings.nm_deadline).getTime()||D.user?.is_admin}
 const treeStyle=elem('style');treeStyle.textContent=`
 #nmOpen .nmBracketColumns{grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;align-items:stretch}
 #nmOpen .nmBracketColumn[data-stage=final]{display:flex}
@@ -163,7 +167,7 @@ function cleanDraft(){
  const pairs=D.nmBracket?.quarter_pairs||[];
  for(let i=0;i<4;i++)if(!pairs[i]?.includes(draft.q[i]))draft.q[i]='';
  const oldFinalists=[...draft.finalists];
- draft.finalists=[0,1].map(i=>oldFinalists.find(x=>x&&draft.q.slice(i*2,i*2+2).includes(x))||'');
+ draft.finalists=[0,1].map(i=>draft.q.includes(oldFinalists[i])?oldFinalists[i]:'');
  if(!draft.finalists.includes(draft.champion))draft.champion='';
 }
 function drawBracket(){
@@ -181,12 +185,15 @@ function drawBracket(){
  function column(stage,title){const c=elem('div',undefined,'nmBracketColumn');c.dataset.stage=stage;c.append(elem('h4',title));return c}
  function choice(box,team,placeholder,selected,enabled,onPick){
   if(!team){box.append(elem('div',placeholder,'nmTeamPending'));return}
-  const b=elem('button',undefined,'nmTeamChoice');b.type='button';b.append(teamMark(team),elem('span',team));b.disabled=!enabled;b.setAttribute('aria-pressed',String(selected===team));b.onclick=()=>{onPick(team);cleanDraft();drawBracket();saveWholeBracket(false)};box.append(b);
+  const b=elem('button',undefined,'nmTeamChoice');b.type='button';b.append(teamMark(team),elem('span',team));b.disabled=!enabled;b.setAttribute('aria-pressed',String(selected===team));b.onclick=()=>{const i=[...root.querySelectorAll('button')].indexOf(b);onPick(team);cleanDraft();drawBracket();root.querySelectorAll('button')[i]?.focus({preventScroll:true});saveWholeBracket(false);updateNmProgress()};box.append(b);
  }
  const cQ=column('quarters','① Kvartfinaler · 8 lag');
  pairs.forEach((pair,i)=>{const box=elem('div',undefined,'nmBracketMatch');box.append(elem('small','KVARTFINALE '+(i+1)));pair.forEach(team=>choice(box,team,'',draft.q[i],!readonly,t=>{draft.q[i]=t}));cQ.append(box)});
- const cS=column('semis','② Semifinaler · 4 lag');
- for(let i=0;i<2;i++){const box=elem('div',undefined,'nmBracketMatch');box.append(elem('small','SEMIFINALE '+(i+1)));const teams=draft.q.slice(i*2,i*2+2);teams.forEach((team,j)=>choice(box,team,'Vinner kvartfinale '+(i*2+j+1),draft.finalists[i],!readonly&&teams.every(Boolean),t=>{draft.finalists[i]=t}));cS.append(box)}
+ const cS=column('semis','② Velg to finalister');
+ for(let i=0;i<2;i++){
+  const box=elem('div',undefined,'nmBracketMatch');box.append(elem('small','FINALIST '+(i+1)));
+  draft.q.forEach((team,j)=>choice(box,team,'Vinner kvartfinale '+(j+1),draft.finalists[i],!readonly&&team!==draft.finalists[1-i],t=>draft.finalists[i]=t));cS.append(box)
+ }
  const cF=column('final','③ NM-finalen · 2 lag'),final=elem('div',undefined,'nmBracketMatch');final.append(elem('small','FINALE · VELG VINNER'));
  draft.finalists.forEach((team,i)=>choice(final,team,'Vinner semifinale '+(i+1),draft.champion,!readonly&&draft.finalists.every(Boolean),t=>{draft.champion=t}));cF.append(final);
  const cM=column('champion','④ NM-gull · 1 lag'),winner=elem('div',undefined,'nmBracketMatch');winner.append(elem('strong','NORGESMESTER'),trophyImage());
@@ -195,7 +202,7 @@ function drawBracket(){
  const oldChamp=championLabel?.querySelector('select')||document.getElementById('champ');
  if(oldChamp){oldChamp.replaceChildren(new Option('Velg vinner',''));draft.finalists.filter(Boolean).forEach(t=>oldChamp.add(new Option(t,t)));oldChamp.value=draft.champion||'';oldChamp.disabled=true;const label=oldChamp.closest('label');if(label){label.style.display='none';winner.append(label)}}
  cM.append(winner);cols.append(cQ,cS,cF,cM);scroll.append(cols);root.append(scroll);connectFlow(cols);
- root.append(elem('p','Semifinalene her følger kvartfinale 1 + 2 og 3 + 4. Det faktiske NM-oppsettet kan bli annerledes når lagene velges.','nmSaveInfo'));updateNmProgress();
+ root.append(elem('p','Velg to forskjellige finalister blant kvartfinalevinnerne. Rekkefølgen har ingen betydning.','nmSaveInfo'));updateNmProgress();
  const actual=D.nmBracket||{};const correct=[(actual.quarter_winners||[]).filter(Boolean).length,(actual.finalists||[]).filter(Boolean).length,actual.champion?1:0];
  if(correct.some(Boolean))root.append(elem('p','Fasit registrert: '+correct[0]+'/4 kvartfinaler · '+correct[1]+'/2 finalister · '+(correct[2]?'NM-mester avgjort':'Mester ikke avgjort'),'nmSaveInfo'));
 }
@@ -228,7 +235,7 @@ function saveWholeBracket(manual=true){
  }
  if(lockedNm())return;
  const n=++nmEdit,kept=tipSaving.draft('nm',nmBase(),body);
- if(!complete){el.textContent=(kept?'Utkast i denne fanen. ':'Ikke lagret. ')+'Fullfør alle ni valg for automatisk levering.';return}
+ if(!complete){const missing=[!body.playoff_points_pick?'poengkonge':'',!body.mvp_pick?'MVP':''].filter(Boolean);el.textContent=(kept?'Utkast i denne fanen. ':'Ikke lagret. ')+'Fullfør alle ni valg.'+(missing.length?' Mangler '+missing.join(' og ')+' · '+(10*missing.length)+' p.':'');return}
  tipSaving.send('nm','save_nm_bracket',body,latest=>{
   const newer=tipSaving.draft('nm',nmBase()),first=!D.nmBracketPick;
   D.nmBracketPick={quarter_winners:body.quarter_winners,finalists:body.finalists};
@@ -243,16 +250,17 @@ document.addEventListener('change',e=>{
 function finalBonus(){
  if(!D)return;
  const root=document.getElementById('nmExtra')||elem('section',undefined,'nmRuleSection');root.id='nmExtra';
- const target=document.getElementById('nmOpen');if(!target)return;if(!root.parentElement)target.append(root);
+ const target=document.getElementById('nmView');if(!target)return;if(!root.parentElement)target.append(root);
+ root.hidden=!D.nmOpen&&!D.bonusTasks.some(t=>t.source_rule?.group==='nm'&&t.status!=='draft');
  root.replaceChildren();root.append(elem('h3','🔥 Finaleutfordringer · 10 poeng'));
  root.append(elem('p','Disse åpnes før den første finalekampen. Du kan tippe dem separat etter at bracketen er låst.'));
  const grid=elem('div',undefined,'nmFinalGrid');const picks=new Map((D.bonusPicks||[]).map(x=>[x.task_id,x]));
  const questions=(D.bonusTasks||[]).filter(t=>t.source_rule?.group==='nm'&&t.source_rule?.stage==='final');
  questions.forEach(task=>{
-  const card=elem('div',undefined,'nmFinalCard');card.append(elem('span','5 POENG','nmSmallBadge'),elem('h4',task.title),elem('p',task.description||''));
+  const card=elem('div',undefined,'nmFinalCard');card.dataset.taskId=task.id;card.append(elem('span','5 POENG','nmSmallBadge'),elem('h4',task.title),elem('p',task.description||''));
   const saved=picks.get(task.id);
   if(D.user.is_admin&&nmTest){const sel=selector(task.options||[],testFinalAnswers.get(task.id)||'','Velg svar'),btn=elem('button','Test lagring','secondary'),msg=elem('p','');btn.onclick=()=>{if(!sel.value){msg.textContent='Velg et svar først.';return}testFinalAnswers.set(task.id,sel.value);msg.textContent='✓ Testsvar lagret lokalt – 0 poeng'};card.append(sel,btn,msg)}else if(task.status==='settled'){
-   card.append(elem('p','✅ Fasit: '+String(task.actual_value?.value||'—')+' · '+(saved?saved.points+' poeng':'Ikke besvart')));
+   card.append(elem('p','✅ Fasit: '+EHL.shownAnswer(task.actual_value)+' · '+(saved?saved.points+' poeng':'Ikke besvart')));
   }else if(task.is_open&&!D.user.is_admin){
    const sel=selector(task.options||[],saved?.value?.value??saved?.value??'','Velg svar');
    sel.setAttribute('aria-label',task.title);
@@ -260,14 +268,16 @@ function finalBonus(){
    tipSaving.bonus(task,sel,btn,message);
    card.append(elem('p','Frist: '+fmt(task.deadline)),sel,btn,message);
   }else{
-   card.append(elem('p',task.status==='draft'?'🔒 Åpnes når finalen er klar.':task.opens_at&&Date.now()<new Date(task.opens_at).getTime()?'🔒 Åpner '+fmt(task.opens_at):'🔒 Svarfristen er ute.'));
+   card.append(elem('p',task.status==='draft'?'🔒 Åpnes når finalen er klar.':task.opens_at&&serverTime()<new Date(task.opens_at).getTime()?'🔒 Åpner '+fmt(task.opens_at):'🔒 Svarfristen er ute.'));
    if(saved)card.append(elem('p',(saved.value?.random?'Tilfeldig trukket: ':'Ditt svar: ')+String(saved.value?.value??saved.value)));
   }
   grid.append(card);
  });
  root.append(grid);
 }
-function nmEligibleTeams(){const pairs=D?.nmBracket?.quarter_pairs||[];const teams=[...new Set(pairs.flat().filter(Boolean))];return pairs.length===4&&teams.length===8?teams:[]}
+function nmEligibleTeams(){return [...D.teams]}
+window.hasNmDraft=()=>!!tipSaving.draft('nm',nmBase());
+window.invalidateNm=()=>{lastData=null};
 function nmPlayerOptions(teamId,playerId,saved){
  const team=document.getElementById(teamId),player=document.getElementById(playerId);if(!team||!player)return;
  const eligible=nmEligibleTeams(),old=player.value||saved||'',oldTeam=team.value;
@@ -397,7 +407,7 @@ function adminPanel(){
   try{await call('admin_nm_setup',{quarter_pairs:pairs});await loadUpdated()}
   catch(e){setupMsg.textContent=e.message;setupBtn.disabled=false}
  };setupActions.append(setupBtn);setupRoot.append(setupActions,setupMsg);
- const award=stages.awards;cap(award,'Spillerutmerkelser','Registrer offisiell poengkonge og sluttspill-MVP.');awardFields.forEach(field=>award.append(field));refreshNmPlayers();nmRosterSummary(award);const awardSave=elem('button','Lagre spillerutmerkelser','primary'),awardMsg=elem('p','','nmStatus');awardSave.type='button';awardSave.onclick=async()=>{if(!D?.user?.is_admin)return;awardSave.disabled=true;try{const x=D.actual||{},table=x.table_actual?.length===D.teams.length?x.table_actual:D.teams;await call('save_actual',{actual:{table_actual:table,coach:x.coach||'',points:x.points||'',worst:x.worst||'',positive:x.positive||'',champion:D.nmBracket?.champion||x.champion||'',playoff_points:document.getElementById('aPP').value,mvp:document.getElementById('aMvp').value}});D=await call('bootstrap');renderLb();awardMsg.textContent='Spillerutmerkelser lagret ✓'}catch(e){awardMsg.textContent=e.message}finally{awardSave.disabled=false}};award.append(awardSave,awardMsg);
+ const award=stages.awards;cap(award,'Spillerutmerkelser','Registrer offisiell poengkonge og sluttspill-MVP.');awardFields.forEach(field=>award.append(field));refreshNmPlayers();nmRosterSummary(award);const awardSave=elem('button','Lagre spillerutmerkelser','primary'),awardMsg=elem('p','','nmStatus');awardSave.type='button';awardSave.onclick=async()=>{if(!D?.user?.is_admin)return;awardSave.disabled=true;try{await saveFields({playoff_points:'aPP',mvp:'aMvp'});renderLb();awardMsg.textContent='Spillerutmerkelser lagret ✓'}catch(e){awardMsg.textContent=e.message}finally{awardSave.disabled=false}};award.append(awardSave,awardMsg);
  cap(stages.final,'3. Finaleutfordringer · 10 poeng','Åpne begge samtidig med én felles frist før første finalekamp. Registrer fasit når hele finalen er ferdig.');
  const finals=(D.bonusTasks||[]).filter(t=>t.source_rule?.group==='nm'&&t.source_rule?.stage==='final');
  if(finals.length){
@@ -418,7 +428,7 @@ function adminPanel(){
      catch(e){note.textContent=e.message;btn.disabled=false}
     };box.append(btn,note);
    }
-   if(t.status==='settled')box.append(elem('p','✅ Avgjort: '+String(t.actual_value?.value||''),'nmHelp'));
+   if(t.status==='settled')box.append(elem('p','✅ Avgjort: '+EHL.shownAnswer(t.actual_value),'nmHelp'));
    fGrid.append(box);
   });
   stages.final.append(fGrid);
@@ -427,7 +437,7 @@ function adminPanel(){
   publish.onclick=async()=>{
    if(!opens.value||!closing.value){adminFinalMsg.textContent='Velg begge tidspunktene.';return}
    publish.disabled=true;adminFinalMsg.textContent='Lagrer…';
-   try{await call('admin_publish_nm_question',{task_id:finals[0].id,opens_at:new Date(opens.value).toISOString(),deadline:new Date(closing.value).toISOString()});await loadUpdated()}
+   try{await call('admin_publish_nm_question',{task_id:finals[0].id,opens_at:EHL.osloIso(opens.value),deadline:EHL.osloIso(closing.value)});await loadUpdated()}
    catch(e){adminFinalMsg.textContent=e.message;publish.disabled=false}
   };
   actions.append(publish);stages.final.append(actions,adminFinalMsg);

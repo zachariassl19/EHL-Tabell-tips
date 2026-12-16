@@ -1,13 +1,16 @@
 (()=>{
-const API='https://bioqeczhqedlhbvprxci.supabase.co/functions/v1/ehl-result-status';
-const style=document.createElement('style');style.textContent=`
-.resultBadge{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:4px 8px;border-radius:999px;font-size:11px;font-weight:950;vertical-align:middle}.resultOk{background:#113423;color:#75e3a6;border:1px solid #245c40}.resultBad{background:#39161c;color:#ff9aa6;border:1px solid #6f2b35}.resultNone{background:#182238;color:#b8c2d6;border:1px solid #35445f}.resultLine{margin-top:8px;font-size:12px;font-weight:850}.resultActual{margin-top:4px;font-size:11px;color:var(--muted)}
-`;document.head.append(style);
-const norm=v=>String(v??'').trim().toLocaleLowerCase('nb-NO');
-function bonusVerdict(t,pick,actual,points){if(!pick)return{cls:'resultNone',txt:'— Ikke besvart'};if(norm(pick)===norm(actual))return{cls:'resultOk',txt:'✓ Riktig'};if(Number(points)>0){if(t?.kind==='option_choice'&&Array.isArray(t.options)){const a=t.options.findIndex(x=>norm(x)===norm(actual)),b=t.options.findIndex(x=>norm(x)===norm(pick));if(a>=0&&b>=0){const d=Math.abs(a-b);return{cls:'resultOk',txt:d+' trinn unna'}}}return{cls:'resultOk',txt:'✓ Nær fasit'}}return{cls:'resultBad',txt:'✕ Ingen poeng'}}
-function decorateBonus(){try{if(typeof D==='undefined'||!D)return;const cards=[...document.querySelectorAll('#bonusTasks .card.bonus')],tasks=D.bonusTasks||[],picks=new Map((D.bonusPicks||[]).map(p=>[p.task_id,p]));cards.forEach((card,i)=>{const t=tasks.find(x=>String(x.id)===card.dataset.taskId);if(!t||t.status!=='settled'||card.querySelector('.resultLine'))return;const p=picks.get(t.id),pick=p?.value?.value??p?.value??'',actual=t.actual_value?.value??t.actual_value??'';const verdict=bonusVerdict(t,pick,actual,p?.points);let cls=verdict.cls,txt=verdict.txt;const line=document.createElement('div');line.className='resultLine';line.innerHTML='<span class="resultBadge '+cls+'">'+txt+'</span>'+(p&&typeof p.points==='number'?'<span class="tiny"> '+p.points+' p</span>':'');card.append(line);if(actual!==''){const a=document.createElement('div');a.className='resultActual';a.textContent='Fasit: '+actual;card.append(a)}})}catch{}}
-if(typeof renderBonus==='function'){const old=renderBonus;renderBonus=function(){old();setTimeout(decorateBonus,0)}}
-const targets={coach:'#coach',points:'#points',worst:'#worst',positive:'#positive',champion:'#champ',playoffPoints:'#pp',mvp:'#mvp'};
-async function decorateSeason(){try{if(typeof D==='undefined'||!D||D.user?.is_admin||!window.token&&!localStorage.ehlToken)return;const tok=window.token||localStorage.ehlToken;if(!tok)return;const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-session-token':tok},body:'{}'}),x=await r.json();if(!r.ok)return;for(const [k,sel] of Object.entries(targets)){const st=x[k],el=document.querySelector(sel);if(!st?.resolved||!el)continue;const holder=el.closest('label,.field');if(!holder||holder.querySelector('.seasonResult-'+k))continue;const d=document.createElement('div');d.className='resultLine seasonResult-'+k;d.innerHTML='<span class="resultBadge '+(st.correct?'resultOk':'resultBad')+'">'+(st.correct?'✓ Riktig':'✕ Feil')+'</span>';holder.append(d)}}catch{}}
-const run=()=>{decorateBonus();decorateSeason()};setTimeout(run,400);setTimeout(run,1600);setInterval(()=>{try{if(typeof D!=='undefined'&&D)decorateBonus()}catch{}},5000);
+ const targets={coach:'coach',points:'points',worst:'worst',positive:'positive',champion:'champ',playoff_points:'pp',mvp:'mvp'};
+ window.updateResults=()=>{
+  if(!D||D.user.is_admin)return;
+  const detail=D.results||D.leaderboard.find(x=>x.name===D.user.name)?.seasonBreakdown||{};
+  document.querySelectorAll('[data-result]').forEach(el=>el.remove());
+  for(const [key,id] of Object.entries(targets)){
+   const holder=document.getElementById(id)?.closest('label,.field'),r=detail[key];
+   if(!holder||!r?.settled)continue;
+   const line=document.createElement('div');line.dataset.result=key;
+   line.className=r.correct?'hit':r.points?'partial':'miss';
+   line.textContent=(r.correct?'✓ Riktig':r.points?'Riktig klubb':'Ingen treff')+' · '+r.points+' p';
+   holder.append(line)
+  }
+ };
 })();

@@ -36,7 +36,8 @@ const style=document.createElement('style');style.id='adminLayoutV2Styles';style
 }
 `;document.head.append(style);
 
-let active=localStorage.getItem('ehlAdminPane')||'overview';
+let active='overview';
+window.showAdminHome=()=>{ensure();show('overview')};
 const paneInfo={
  overview:['Oversikt','Status, deltakere, live-data og PIN-forespørsler.'],
  season:['Sesongtips','Åpning, svarfrist og individuell tilgang til sesongtipset.'],
@@ -51,7 +52,7 @@ function ensure(){
  if(!shell){
    shell=document.createElement('div');shell.className='adminShell';
    const hero=document.createElement('div');hero.className='adminHero';hero.innerHTML='<div><div class="ey">Kun for admin 🔒</div><h2>Kontrollrom</h2><p>Oversikt først. Detaljene ligger i egne faner når du trenger dem.</p></div>';
-   const nav=document.createElement('div');nav.className='adminNav';nav.setAttribute('role','tablist');
+   const nav=document.createElement('div');nav.className='adminNav';nav.setAttribute('aria-label','Admin');
    const defs=[['overview','🏠 Oversikt'],['season','📋 Sesongtips'],['nm','🏆 NM'],['actual','✅ Fasit'],['bonus','📦 Bonuspakker']];
    defs.forEach(([k,label])=>{const b=document.createElement('button');b.type='button';b.dataset.adminPane=k;b.textContent=label;b.onclick=()=>{show(k);if(k==='season')loadSeason()};nav.append(b)});
    shell.append(hero,nav);
@@ -71,8 +72,8 @@ async function loadSeason(){
   card.innerHTML='<h3>Åpning og låsing</h3><p>⚠️ Sesongen er i gang. Endringer kan påvirke konkurransens rettferdighet.</p><p id="seasonState"></p><label>Hvem skal få tilgang?<select id="seasonTarget"></select></label><label>Egen svarfrist<input id="seasonDeadline" type="datetime-local"></label><div id="seasonActions"></div><p id="seasonFeedback" role="status"></p><h3>Deltakernes tilgang</h3><div id="seasonMembers"></div>';
   const target=card.querySelector('#seasonTarget'),date=card.querySelector('#seasonDeadline'),status=card.querySelector('#seasonState'),feedback=card.querySelector('#seasonFeedback'),actions=card.querySelector('#seasonActions');
   target.add(new Option('Alle deltakere',''));for(const m of data.members)target.add(new Option(m.name,m.id));
-  function sync(){const d=target.value?data.members.find(m=>m.id===target.value)?.deadline:data.deadline;status.textContent=(Date.now()<new Date(d).getTime()?'🟢 Åpen':'🔒 Låst')+' · Frist: '+fmt(d);const v=new Date(d);date.value=Number.isFinite(v.getTime())?new Date(v.getTime()-v.getTimezoneOffset()*60000).toISOString().slice(0,16):'';inherit.disabled=!target.value;}
-  async function run(mode){if(mode==='deadline'&&!date.value){feedback.textContent='Velg svarfrist';return}const name=target.options[target.selectedIndex].text;const question=mode==='lock'?'Låse sesongtipset for ':mode==='inherit'?'Bruke felles frist for ':'Endre tilgang til sesongtipset for ';if(!confirm(question+name+'?'+(!target.value?' Individuelle frister erstattes.':'')))return;const buttons=[...actions.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);feedback.textContent='Lagrer…';try{await call('admin_season_deadline',{mode,...(target.value?{user_id:target.value}:{}),...(mode==='deadline'?{deadline:new Date(date.value).toISOString()}:{} )});D=await call('bootstrap');const badge=document.getElementById('badge'),dl=document.getElementById('deadline');if(badge)badge.textContent=locked()?'LÅST':'ÅPEN';if(dl)dl.textContent=fmt(D.settings.deadline);await loadSeason();const msg=card.querySelector('#seasonFeedback');if(msg)msg.textContent='✓ Tilgang oppdatert'}catch(err){feedback.textContent=err.message;buttons.forEach(b=>b.disabled=false);sync()}}
+  function sync(){const d=target.value?data.members.find(m=>m.id===target.value)?.deadline:data.deadline;status.textContent=(serverTime()<=new Date(d).getTime()?'🟢 Åpen':'🔒 Låst')+' · Frist: '+fmt(d);const v=new Date(d);date.value=Number.isFinite(v.getTime())?EHL.localTime(d):'';inherit.disabled=!target.value;}
+  async function run(mode){if(mode==='deadline'&&!date.value){feedback.textContent='Velg svarfrist';return}const name=target.options[target.selectedIndex].text;const question=mode==='lock'?'Låse sesongtipset for ':mode==='inherit'?'Bruke felles frist for ':'Endre tilgang til sesongtipset for ';if(!confirm(question+name+'?'+(!target.value?' Individuelle frister erstattes for '+(data.members.filter(x=>x.individual).map(x=>x.name).join(', ')||'ingen')+'.':'')))return;const buttons=[...actions.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);feedback.textContent='Lagrer…';try{await call('admin_season_deadline',{mode,expected:data.version,...(target.value?{user_id:target.value}:{}),...(mode==='deadline'?{deadline:EHL.osloIso(date.value)}:{} )});D=await call('bootstrap');const badge=document.getElementById('badge'),dl=document.getElementById('deadline');if(badge)badge.textContent=locked()?'LÅST':'ÅPEN';if(dl)dl.textContent=fmt(D.settings.deadline);await loadSeason();const msg=card.querySelector('#seasonFeedback');if(msg)msg.textContent='✓ Tilgang oppdatert'}catch(err){feedback.textContent=err.message;buttons.forEach(b=>b.disabled=false);sync()}}
   let inherit;for(const [name,mode] of [['Åpne i 90 minutter','open'],['Lagre egen svarfrist','deadline'],['Lås nå','lock'],['Bruk felles frist','inherit']]){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=name;b.onclick=()=>run(mode);actions.append(b);if(mode==='inherit')inherit=b}
   target.onchange=sync;sync();
   const list=card.querySelector('#seasonMembers');for(const m of data.members){const row=document.createElement('p');row.textContent=(Date.now()<new Date(m.deadline).getTime()?'🟢 ':'🔒 ')+m.name+' · '+fmt(m.deadline)+(m.individual?' · Individuell frist':'');list.append(row)}
@@ -91,7 +92,7 @@ function addDraw(pane){
  const heading=pane.querySelector('.adminPaneTitle');if(heading)heading.after(card);else pane.prepend(card);
  let rows=[],busy=false;
  function showRows(items,done){
-  list.replaceChildren();details.hidden=!items.length;details.open=done;
+  list.replaceChildren();details.hidden=!items.length;details.open=items.length>0;
   details.querySelector('summary').textContent=done?'Vis trukne svar':'Vis spørsmål';
   for(const r of items){
    const li=document.createElement('li');
@@ -127,12 +128,22 @@ function addDraw(pane){
 function organize(view,shell){
  const panes={};shell.querySelectorAll('.adminPane').forEach(p=>panes[p.dataset.pane]=p);
  if(D?.user?.is_admin)addDraw(panes.overview);
+ if(!shell.querySelector('.adminShortcuts')){
+  const shortcuts=document.createElement('div');shortcuts.className='adminShortcuts';
+  for(const [label,key,selector] of [['Frister','bonus','.monthlyAdminGrid'],['Fasit','actual','#aCoach'],['Deltakere','overview','#adminAnalytics details']]){
+   const b=document.createElement('button');b.textContent=label;b.className='secondary';shortcuts.append(b);
+   b.onclick=()=>{show(key);const el=shell.querySelector(selector);if(!el)return;if(el.tagName==='DETAILS')el.open=true;el.tabIndex=-1;el.focus();el.scrollIntoView({block:'center'})}
+  }
+  panes.overview.querySelector('.adminPaneTitle').after(shortcuts);
+  const warning=document.createElement('p');warning.className='setupNotice';
+  if(!EHL.nmReady(D.settings,D.nmBracket,D.teams))warning.textContent='NM venter på gyldig åpning, svarfrist og fire kvartfinaler. Siste seriekamp '+(D.lastLeagueDate||'må kontrolleres')+'.';
+  else if(D.lastLeagueDate&&EHL.localTime(D.settings.nm_unlock_at).slice(0,10)<=D.lastLeagueDate)warning.textContent='Sjekk NM-åpningen mot siste seriekamp '+D.lastLeagueDate;
+  panes.nm.querySelector('.adminPaneTitle').after(warning)
+ }
  // Hide the old generic Admin intro; the compact hero replaces it.
  const intro=[...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('h2')?.textContent.trim()==='Admin');if(intro)intro.remove();
  const perks=view.querySelector(':scope > .adminPerks');if(perks){const ey=perks.querySelector(':scope > .ey');if(ey)ey.textContent='STATUS';const h=perks.querySelector(':scope > h3');if(h)h.textContent='Dagens oversikt';const p=perks.querySelector(':scope > p');if(p)p.textContent='Deltakelse, siste synk og live-data samlet på ett sted.'}move(perks,panes.overview);
- const reset=view.querySelector('#resetCard');if(reset&&panes.overview){const heading=panes.overview.querySelector('.adminPaneTitle');if(heading&&heading.nextElementSibling!==reset)heading.after(reset);}
-
-
+ move(view.querySelector('#resetCard'),panes.overview);
  const nmCard=[...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('#nmUnlock'));move(nmCard,panes.nm);
  move(view.querySelector(':scope > #nmAdminBracket'),panes.nm);
  const actualCard=[...view.querySelectorAll(':scope > .card')].find(x=>x.querySelector('#actualRanking'));move(actualCard,panes.actual);
@@ -158,6 +169,6 @@ const oldBonus=window.renderAdminBonus;
 if(typeof oldBonus==='function')window.renderAdminBonus=function(){const r=oldBonus.apply(this,arguments);setTimeout(ensure,0);return r};
 
 const observer=new MutationObserver(()=>{if(document.getElementById('adminView')&&!document.getElementById('adminView').classList.contains('hidden'))requestAnimationFrame(ensure)});
-observer.observe(document.body,{childList:true,subtree:true});
+observer.observe(document.getElementById('adminView'),{childList:true,subtree:true});
 setTimeout(ensure,250);setTimeout(ensure,1000);
 })();

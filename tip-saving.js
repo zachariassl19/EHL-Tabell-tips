@@ -1,6 +1,9 @@
 // One request at a time per answer. A later edit always follows an earlier write.
 window.tipSaving=(()=>{
  const states=new Map();
+ let revision=0;
+ const changed=()=>{revision++; document.dispatchEvent(new Event('ehl-save'))};
+ 
  function state(key){
   if(!states.has(key))states.set(key,{busy:false,next:null,failed:false,paint:()=>{}});
   return states.get(key);
@@ -9,25 +12,29 @@ window.tipSaving=(()=>{
  function send(key,action,payload,done,view){
   const s=state(key);
   if(view)s.paint=view;
-  s.next={action,payload,done};paint(s,'Lagrer…');
+  revision++;s.next={action,payload,done};paint(s,'Lagrer…');
   if(s.busy)return;
   s.busy=true;
   (async()=>{
    while(s.next){
     const job=s.next;s.next=null;
     try{await call(job.action,job.payload)}
-    catch(e){if(!s.next)paint(s,'Ikke bekreftet. '+(e.message||'Prøv igjen.'),true);continue}
+    catch(e){
+     if(e.status===403||e.status===409){s.next=null;s.pending=null;paint(s,e.message);document.dispatchEvent(new CustomEvent('ehl-rejected',{detail:{key,message:e.message}}))}
+     else if(!s.next)paint(s,'Kunne ikke lagre. Prøv igjen.',true);
+     continue
+    }
     try{job.done(!s.next)}catch(e){console.warn('Kunne ikke oppdatere visningen',e)}
     if(!s.next)paint(s,'✓ Lagret');
    }
-   s.busy=false;
+   s.busy=false;changed();
   })();
  }
  window.addEventListener('beforeunload',e=>{
   if([...states.values()].some(s=>s.busy||s.failed)){e.preventDefault();e.returnValue=''}
  });
  function counts(){
-  const ids=new Set(D.bonusPicks.map(p=>p.task_id));
+  const ids=new Set(D.bonusPicks.filter(EHL.answered).map(p=>p.task_id));
   for(const node of document.querySelectorAll('[data-saved-count]')){
    const group=node.dataset.savedCount;
    const tasks=D.bonusTasks.filter(t=>group==='season'?!t.source_rule?.package&&!['nm','easter'].includes(t.source_rule?.group):t.source_rule?.package===group);
@@ -74,5 +81,5 @@ window.tipSaving=(()=>{
    if(r&&JSON.stringify(r.base)===JSON.stringify(base))return r.value;
   }catch{}
  }
- return {send,bonus,draft};
+ return {send,bonus,draft,revision:()=>revision,busy:()=>[...states.values()].some(s=>s.busy)};
 })();
