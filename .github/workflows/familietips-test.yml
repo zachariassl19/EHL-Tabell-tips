@@ -1,0 +1,39 @@
+name: Familietips kontroll
+on:
+  push:
+    branches: [fix/familietips-desember]
+    paths-ignore: ['docs/**']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Isolerte tester
+        run: |
+          if test -f tests/rules.test.mjs; then node --test tests/*.test.mjs; fi
+      - name: Lokale nettlesertester
+        if: always()
+        env:
+          CHROMIUM: /usr/bin/google-chrome
+        run: |
+          python3 -m pip install playwright==1.55.0
+          mkdir ../before
+          git archive 04f73715e65d09f7168f5457cea25a0000d256cb | tar x -C ../before
+          python3 tests/browser.py ../before
+          python3 tests/browser.py
+          if test -f tests/flow.py; then python3 tests/flow.py; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Skjermbilder
+          path: docs/bilder/*.jpg
+          retention-days: 14

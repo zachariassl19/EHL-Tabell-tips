@@ -1,0 +1,282 @@
+[
+  {
+    "id": 8393651,
+    "date": "2026-11-12",
+    "start": 1930,
+    "home": true,
+    "opp": 708282,
+    "finished": true,
+    "goals": 6,
+    "against": 2
+  },
+  {
+    "id": 8393656,
+    "date": "2026-11-14",
+    "start": 2030,
+    "home": false,
+    "opp": 527810,
+    "finished": true,
+    "goals": 4,
+    "against": 5
+  },
+  {
+    "id": 8393657,
+    "date": "2026-11-20",
+    "start": 1900,
+    "home": false,
+    "opp": 695546,
+    "finished": true,
+    "goals": 5,
+    "against": 2
+  },
+  {
+    "id": 8393666,
+    "date": "2026-11-22",
+    "start": 1700,
+    "home": true,
+    "opp": 852911,
+    "finished": true,
+    "goals": 3,
+    "against": 1
+  },
+  {
+    "id": 8393670,
+    "date": "2026-11-24",
+    "start": 1830,
+    "home": false,
+    "opp": 220882,
+    "finished": true,
+    "goals": 2,
+    "against": 1
+  },
+  {
+    "id": 8393680,
+    "date": "2026-11-28",
+    "start": 1600,
+    "home": true,
+    "opp": 770066,
+    "finished": true,
+    "goals": 4,
+    "against": 1
+  },
+  {
+    "id": 8393683,
+    "date": "2026-12-03",
+    "start": 1830,
+    "home": false,
+    "opp": 852911,
+    "finished": true,
+    "goals": 0,
+    "against": 2
+  },
+  {
+    "id": 8393691,
+    "date": "2026-12-05",
+    "start": 1600,
+    "home": true,
+    "opp": 695363,
+    "finished": true,
+    "goals": 2,
+    "against": 0
+  },
+  {
+    "id": 8393701,
+    "date": "2026-12-19",
+    "start": 1600,
+    "home": true,
+    "opp": 708282,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393702,
+    "date": "2026-12-28",
+    "start": 1900,
+    "home": false,
+    "opp": 695546,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393711,
+    "date": "2026-12-30",
+    "start": 1900,
+    "home": true,
+    "opp": 527810,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393715,
+    "date": "2027-01-07",
+    "start": 1900,
+    "home": false,
+    "opp": 770066,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393717,
+    "date": "2027-01-09",
+    "start": 1600,
+    "home": false,
+    "opp": 189962,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393726,
+    "date": "2027-01-14",
+    "start": 1830,
+    "home": true,
+    "opp": 708282,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393731,
+    "date": "2027-01-16",
+    "start": 1830,
+    "home": false,
+    "opp": 527810,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393736,
+    "date": "2027-01-21",
+    "start": 1830,
+    "home": true,
+    "opp": 852911,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393740,
+    "date": "2027-01-23",
+    "start": 1830,
+    "home": false,
+    "opp": 220882,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393745,
+    "date": "2027-01-28",
+    "start": 1830,
+    "home": false,
+    "opp": 695363,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393751,
+    "date": "2027-01-30",
+    "start": 1830,
+    "home": true,
+    "opp": 695546,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393752,
+    "date": "2027-02-04",
+    "start": 1830,
+    "home": false,
+    "opp": 189962,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393761,
+    "date": "2027-02-06",
+    "start": 1830,
+    "home": true,
+    "opp": 220882,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393766,
+    "date": "2027-02-18",
+    "start": 1830,
+    "home": true,
+    "opp": 852911,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393770,
+    "date": "2027-02-20",
+    "start": 1600,
+    "home": false,
+    "opp": 695363,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393776,
+    "date": "2027-02-25",
+    "start": 1830,
+    "home": true,
+    "opp": 770066,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393777,
+    "date": "2027-02-27",
+    "start": 1830,
+    "home": true,
+    "opp": 695546,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393785,
+    "date": "2027-03-05",
+    "start": 1830,
+    "home": true,
+    "opp": 189962,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393789,
+    "date": "2027-03-07",
+    "start": 1700,
+    "home": false,
+    "opp": 708282,
+    "finished": false,
+    "goals": null,
+    "against": null
+  },
+  {
+    "id": 8393796,
+    "date": "2027-03-11",
+    "start": 1900,
+    "home": false,
+    "opp": 527810,
+    "finished": false,
+    "goals": null,
+    "against": null
+  }
+]
