@@ -24,11 +24,20 @@ renderAdminBonus=function(){
   const warning=make('p','⚠️ Åpning etter kampstart kan gi deltakere tilgang til kjent resultat.');warning.className='bonusLockWarning';wrap.append(warning);
   const notify=make('input');notify.type='checkbox';notify.style.cssText='width:auto;margin:0 8px 0 0;vertical-align:middle';const notifyLabel=make('label');notifyLabel.append(notify,document.createTextNode('Send varsel til deltakerne ved åpning'));wrap.append(notifyLabel);
   const status=make('p',messages[pkg]||'');status.className='monthlyAdminMsg';status.setAttribute('role','status');
+  const selected=()=>tasks.filter(t=>!pick.value||String(t.id)===pick.value);
+  function refreshDate(){
+   const dates=new Set(selected().map(t=>t.deadline));
+   date.value=dates.size===1?local(selected()[0].deadline):'';
+   const locked=selected().filter(t=>t.status==='settled'||t.actual_value!=null);
+   warning.textContent=[dates.size>1?'Flere frister.':'',locked.length?'Forblir låst: '+locked.map(t=>t.title).join(', ')+'.':'','Åpning etter kampstart kan gi tilgang til kjente resultater.'].join(' ');
+  }
+  pick.onchange=refreshDate;refreshDate();
   async function run(mode){
+   if(mode==='deadline'&&!Number.isFinite(Date.parse(date.value))){status.textContent='Velg dato og klokkeslett først.';return}
    if(mode==='open'&&!confirm('Åpne igjen? Etter kampstart kan resultatet allerede være kjent.'))return;
    const payload={package:pkg,mode,...(pick.value?{task_id:Number(pick.value)}:{}),...(mode==='deadline'?{deadline:new Date(date.value).toISOString()}:{}),...(mode==='open'?{minutes:90}:{})};
    const buttons=Array.from(wrap.querySelectorAll('button'));buttons.forEach(b=>b.disabled=true);status.textContent='Lagrer…';
-   try{const result=await call('admin_bonus_lock_control',payload);let msg='✓ Oppdatert '+result.count+' oppgave(r). Frist: '+fmt(result.deadline);if(mode==='open'&&notify.checked){try{msg+=' · '+await notifyOpening(pkg,pick.value)}catch(err){msg+=' · Åpnet, men varsel feilet: '+err.message}}messages[pkg]=msg;status.textContent=msg;D=await call('bootstrap');renderAdminBonus();renderBonus()}
+   try{const result=await call('admin_bonus_lock_control',payload);let msg='✓ Oppdatert '+selected().filter(t=>result.ids.includes(t.id)).map(t=>t.title).join(', ')+'. Frist: '+fmt(result.deadline);if(mode==='open'&&notify.checked){try{msg+=' · '+await notifyOpening(pkg,pick.value)}catch(err){msg+=' · Åpnet, men varsel feilet: '+err.message}}messages[pkg]=msg;status.textContent=msg;D=await call('bootstrap');renderAdminBonus();renderBonus()}
    catch(e){status.textContent='Feil: '+(e.message||'Kunne ikke lagre')}finally{buttons.forEach(b=>b.disabled=false)}
   }
   for(const [name,mode] of [['Åpne i 90 minutter','open'],['Lås nå','lock'],['Lagre egen frist','deadline'],['Lås ved første kampstart','first_game']]){

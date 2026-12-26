@@ -3,7 +3,7 @@ const API='https://bioqeczhqedlhbvprxci.supabase.co/functions/v1/ehl-signing-ran
 const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 let cache=null,busy=false,last=0,drawQueued=false;
 async function load(force=false){
- const token=localStorage.getItem('ehlToken')||'';if(!token||busy)return;
+ const token=localStorage.getItem('ehlToken')||'';if(!token||busy||typeof D==="undefined"||!D?.user?.is_admin)return;
  if(!force&&Date.now()-last<45000)return;busy=true;last=Date.now();
  try{
   const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-session-token':token},body:JSON.stringify({refreshGoalies:true})});

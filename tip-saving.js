@@ -15,12 +15,12 @@ window.tipSaving=(()=>{
   (async()=>{
    while(s.next){
     const job=s.next;s.next=null;
-    try{await call(job.action,job.payload)}
+    try{const result=await call(job.action,job.payload);if(!result?.ok)throw Error('Lagring ikke bekreftet.')}
     catch(e){if(!s.next)paint(s,'Ikke bekreftet. '+(e.message||'Prøv igjen.'),true);continue}
     try{job.done(!s.next)}catch(e){console.warn('Kunne ikke oppdatere visningen',e)}
     if(!s.next)paint(s,'✓ Lagret');
    }
-   s.busy=false;
+   s.busy=false;window.dispatchEvent(new Event('tipsChanged'));
   })();
  }
  window.addEventListener('beforeunload',e=>{
@@ -39,7 +39,7 @@ window.tipSaving=(()=>{
   const key='bonus:'+t.id,s=state(key);
   const saved=()=>D.bonusPicks.find(p=>p.task_id===t.id);
   const stored=()=>String(saved()?.value?.value??saved()?.value??'');
-  inp.setAttribute('aria-label',t.title);msg.setAttribute('role','status');
+  inp.dataset.answer=t.id;inp.setAttribute('aria-label',t.title);msg.setAttribute('role','status');
   function draw(text,error){
    if(meta)meta.textContent=saved()?(saved().value?.random?'Tilfeldig trukket: ':'Ditt valg: ')+stored():'Ikke besvart';
    msg.className='bonusSaveMsg'+(error?' err':text?.startsWith('✓')?' ok':'');

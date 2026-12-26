@@ -20,13 +20,13 @@ function makeCard(){
     const style=document.createElement('style');style.id='pushDockStyles';
     style.textContent=`
       #pushCard.pushDock{
-        position:fixed!important;right:18px!important;bottom:18px!important;top:auto!important;left:auto!important;
-        z-index:1000;width:192px;max-width:calc(100vw - 24px);margin:0!important;padding:0!important;
+        position:static!important;
+        z-index:1000;width:100%;max-width:100%;margin:0 0 12px!important;padding:0!important;
         border:1px solid #354257;border-radius:18px;background:#111925;
         box-shadow:0 14px 38px rgba(0,0,0,.5);overflow:hidden;
-        grid-column:auto!important;min-width:0;
+        grid-column:1/-1!important;min-width:0;
       }
-      #pushCard.pushDock[open]{width:min(390px,calc(100vw - 24px));border-color:#6b492e}
+      #pushCard.pushDock[open]{width:100%;border-color:#6b492e}
       #pushCard .pushDockToggle{display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;
         cursor:pointer;padding:13px 15px;font-size:14px;font-weight:900;user-select:none}
       #pushCard .pushDockToggle::-webkit-details-marker{display:none}
@@ -47,11 +47,11 @@ function makeCard(){
     `;
     document.head.append(style);
   }
-  // Keep the floating control outside the desktop grid flow. Settings appear
+  // Keep notification settings in normal flow. Settings appear
   // only when the participant expands the notification panel.
   const card=document.createElement('details');card.id='pushCard';card.className='pushDock card';
-  card.innerHTML='<summary class="pushDockToggle" aria-label="Åpne eller lukk varslingsinnstillinger"><span>🔔 Varsler</span><span id="pushDockStatus" class="pushDockStatus">Laster</span><span class="pushDockChevron" aria-hidden="true">⌃</span></summary><div class="pushDockBody"><h3 style="margin:10px 0 4px;font-size:18px">Pushvarsler</h3><p id="pushText" class="muted" style="margin:0 0 10px;font-size:13px"></p><div id="pushActions" style="display:flex;gap:8px;flex-wrap:wrap"></div><div id="pushPrefs" style="margin-top:12px"></div><div id="pushAdmin" style="margin-top:12px"></div></div>';
-  app.append(card);
+  card.innerHTML='<summary class="pushDockToggle" aria-label="Åpne eller lukk varslingsinnstillinger"><span>🔔 Varsler</span><span id="pushDockStatus" class="pushDockStatus">Laster</span><span class="pushDockChevron" aria-hidden="true">⌄</span></summary><div class="pushDockBody"><h3 style="margin:10px 0 4px;font-size:18px">Pushvarsler</h3><p id="pushText" class="muted" style="margin:0 0 10px;font-size:13px"></p><div id="pushActions" style="display:flex;gap:8px;flex-wrap:wrap"></div><div id="pushPrefs" style="margin-top:12px"></div><div id="pushAdmin" style="margin-top:12px"></div></div>';
+  document.querySelector('.card.deadline').before(card);
   return card;
 }
 function toggleRow(label,key,checked){
@@ -106,7 +106,11 @@ async function render(){
   if(Notification.permission==='granted'&&sub){
     text.textContent='Varsler er på på denne enheten. Nye bonusoppgaver og manglende svar kan varsles automatisk.';if(status)status.textContent='På ✓';
     let st={preferences:{new_bonus:true,deadline_24h:true,deadline_2h:true,results:true,admin_broadcast:true}};
-    try{st=await api('status')}catch{}
+    try{st=await api('status',{endpoint:sub.endpoint})}catch{status.textContent='Ukjent';text.textContent='Kunne ikke kontrollere enheten.';return}
+    if(!st.deviceActive){
+      status.textContent='Ikke tilkoblet';text.textContent='Denne enheten mangler aktiv tilkobling.';
+      actions.append(button('Koble til igjen',async()=>{try{await api('subscribe',{subscription:sub.toJSON(),userAgent:navigator.userAgent});await render()}catch(e){text.textContent=e.message}}));return
+    }
     await renderPrefs(prefs,st.preferences||{});
     actions.append(button('Send testvarsel',async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Sender…';try{const r=await api('test');b.textContent=r.sent?'Test sendt ✓':'Fant ingen aktiv enhet'}catch(err){b.textContent=err.message}finally{setTimeout(()=>{b.disabled=false;b.textContent='Send testvarsel'},2200)}}));
     actions.append(button('Slå av på denne enheten',async()=>{try{const s=await currentSub();if(s){await api('unsubscribe',{endpoint:s.endpoint});await s.unsubscribe()}await render()}catch(e){alert(e.message)}}));
@@ -133,6 +137,7 @@ function openHashView(){
   if(btn)btn.click();
 }
 if('serviceWorker'in navigator)registration().catch(()=>{});
+window.addEventListener('tipsReady',()=>render());
 const boot=()=>{let tries=0;const t=setInterval(()=>{tries++;if(localStorage.getItem('ehlToken')&&document.getElementById('app')){clearInterval(t);render();setTimeout(openHashView,300)}else if(tries>80)clearInterval(t)},250)};
 boot();
 window.addEventListener('focus',()=>{if(token())render()});
